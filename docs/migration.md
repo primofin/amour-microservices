@@ -99,6 +99,6 @@ Additional defects found (new, all addressed by the new design):
 1. `mongodump --uri "<heroku mongo uri>" --out dump/`
 2. Restore each collection into its service database:
    `mongorestore --nsFrom '<olddb>.users' --nsTo 'user_db.users' dump/` and `... 'product_db.products'`.
-3. Field names are unchanged, so no transform is required for login (bcrypt `$2b$` hashes work with bcryptjs). `users.itemsInCart`, `users.resetPasswordToken` and `products.orderBy` become unused fields; drop with `$unset` if wanted. Carts are **not** migrated (they are short-lived); users start with empty server carts.
+3. Lowercase all emails (`db.users.updateMany({}, [{$set:{email:{$toLower:"$email"}}}])`); the new service looks users up by lowercased email. Field names are unchanged, so no transform is required for login (bcrypt `$2b$` hashes work with bcryptjs). `users.itemsInCart`, `users.resetPasswordToken` and `products.orderBy` become unused fields; drop with `$unset` if wanted. Carts are **not** migrated (they are short-lived); users start with empty server carts.
 4. Existing admins: put their emails in `ADMIN_EMAILS` and run `npm run seed:admins`; the `isAdmin` flag in restored data is honoured as-is.
 5. Indexes (text index on products, unique indexes on users) are created by the services on first start; if restored duplicates exist the unique-index build will fail loudly, and the doc will list the query to find them.
