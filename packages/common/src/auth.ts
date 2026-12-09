@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto'
 import jwt from 'jsonwebtoken'
 import type { RequestHandler } from 'express'
 import { forbidden, unauthorized } from './errors.js'
@@ -113,3 +114,20 @@ export const requireSelfOrAdmin =
     if (req.auth.isAdmin || req.auth.userId === req.params[param]) return next()
     next(forbidden())
   }
+
+export const INTERNAL_KEY_HEADER = 'x-internal-api-key'
+
+/** Guards service-to-service endpoints with a shared key (constant-time comparison). */
+export function requireInternalKey(expected: string): RequestHandler {
+  const want = createHash('sha256').update(expected).digest()
+  return (req, _res, next) => {
+    const got = req.headers[INTERNAL_KEY_HEADER]
+    const value = Array.isArray(got) ? got[0] : got
+    const have = createHash('sha256')
+      .update(value ?? '')
+      .digest()
+    if (!value || !timingSafeEqual(want, have))
+      return next(unauthorized('Invalid internal API key'))
+    next()
+  }
+}

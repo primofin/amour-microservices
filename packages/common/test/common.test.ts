@@ -13,6 +13,7 @@ import {
   productQuerySchema,
   registerSchema,
   UpstreamError,
+  requireInternalKey,
 } from '../src/index.js'
 import type { Request, Response } from 'express'
 
@@ -124,5 +125,18 @@ describe('schemas', () => {
     expect(q.ids).toHaveLength(2)
     expect(q.page).toBe(1)
     expect(() => productQuerySchema.parse({ ids: 'nope' })).toThrow()
+  })
+})
+
+describe('requireInternalKey', () => {
+  const call = (headers: object) => {
+    const next = vi.fn()
+    requireInternalKey('k'.repeat(20))({ headers } as Request, {} as Response, next)
+    return next.mock.calls[0]?.[0] as { status?: number } | undefined
+  }
+  it('accepts only the exact key', () => {
+    expect(call({ 'x-internal-api-key': 'k'.repeat(20) })).toBeUndefined()
+    expect(call({ 'x-internal-api-key': 'nope' })?.status).toBe(401)
+    expect(call({})?.status).toBe(401)
   })
 })
