@@ -1,0 +1,69 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      workspaces: ${{ steps.filter.outputs.changes }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            root:
+              - 'package.json'
+              - 'package-lock.json'
+              - 'tsconfig.base.json'
+              - 'eslint.config.js'
+              - '.github/workflows/**'
+            common: ['packages/common/**']
+            user-service: ['services/user-service/**', 'packages/common/**']
+            product-service: ['services/product-service/**', 'packages/common/**']
+            cart-service: ['services/cart-service/**', 'packages/common/**']
+            notification-service: ['services/notification-service/**', 'packages/common/**']
+            web: ['apps/web/**']
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+
+  verify:
+    needs: changes
+    if: ${{ needs.changes.outputs.workspaces != '[]' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        workspace: ${{ fromJSON(needs.changes.outputs.workspaces) }}
+        exclude:
+          - workspace: root
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npm run build:common
+      - name: Typecheck and test
+        run: |
+          case "${{ matrix.workspace }}" in
+            common) ws=@amour/common ;;
+            web) ws=@amour/web ;;
+            *) ws=@amour/${{ matrix.workspace }} ;;
+          esac
+          npm run typecheck -w "$ws" --if-present
+          npm run test -w "$ws" --if-present
