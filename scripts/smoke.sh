@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# End-to-end check through the gateway. Usage: scripts/smoke.sh [base_url]   (needs curl + jq)
+# Reads ADMIN_SEED_* and MAILPIT_URL from the environment / .env.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[ -f .env ] && set -a && . ./.env && set +a
+BASE="${1:-http://localhost:8080}"
+MAILPIT="${MAILPIT_URL:-http://localhost:8025}"
+API="$BASE/api/v1"
+TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+pass=0
+ok()   { pass=$((pass+1)); echo "  ok  $1"; }
+fail() { echo "FAIL  $1"; exit 1; }
+expect() { # name expected actual
+  [ "$2" = "$3" ] && ok "$1" || fail "$1 (expected $2, got $3)"
+}
+code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+SUFFIX="$(date +%s)$RANDOM"
+U="shopper$SUFFIX"; E="shopper$SUFFIX@example.com"; P="a-long-password-1"
+
+echo "== catalog (public)"
+list="$(curl -s "$API/products?limit=2")"
+expect "list returns paged shape" "true" "$(echo "$list" | jq '(.items|length)==2 and .total>=2 and .page==1 and .limit==2')"
+PID1="$(echo "$list" | jq -r '.items[0]._id')"; PID2="$(echo "$list" | jq -r '.items[1]._id')"
+expect "text search" "true" "$(curl -s "$API/products?q=dress" | jq '.total>=1')"
+expect "category filter" "true" "$(curl -s "$API/products?category=men" | jq '.items|all(.category=="men")')"
+expect "ids filter" "2" "$(curl -s "$API/products?ids=$PID1,$PID2" | jq '.items|length')"
+expect "unknown product 404" "404" "$(code "$API/products/000000000000000000000000")"
+
+echo "== auth + security"
+reg="$(curl -s -c "$TMP/u.jar" -X POST "$API/auth/register" -H 'content-type: application/json' \
+  -d "{\"username\":\"$U\",\"email\":\"$E\",\"password\":\"$P\",\"isAdmin\":true,\"isBan\":true}")"
+expect "register ignores isAdmin/isBan" "false/false" "$(echo "$reg" | jq -r '"\(.user.isAdmin)/\(.user.isBan)"')"
+expect "register hides password" "false" "$(echo "$reg" | jq 'tostring|test("password")')"
+UID1="$(echo "$reg" | jq -r '.user._id')"
+LOGIN_BODY="{\"identifier\":\"$U\",\"password\":\"$P\"}"
+headers="$(curl -si -X POST "$API/auth/login" -H 'content-type: application/json' -d "$LOGIN_BODY")"
+expect "cookie is HttpOnly + SameSite=Lax" "1" "$(echo "$headers" | grep -ci 'set-cookie: access_token=.*HttpOnly.*SameSite=Lax' || true)"
+expect "me with cookie" "$U" "$(curl -s -b "$TMP/u.jar" "$API/auth/me" | jq -r '.user.username')"
+expect "me without cookie 401" "401" "$(code "$API/auth/me")"
+BAD_BODY="{\"identifier\":\"$U\",\"password\":\"nope\"}"
+expect "bad login 401" "401" "$(code -X POST "$API/auth/login" -H 'content-type: application/json' -d "$BAD_BODY")"
+expect "own profile" "200" "$(code -b "$TMP/u.jar" "$API/users/$UID1")"
+expect "someone else's profile 403" "403" "$(code -b "$TMP/u.jar" "$API/users/000000000000000000000001")"
+expect "anonymous profile 401" "401" "$(code "$API/users/$UID1")"
+
+echo "== admin-only catalog writes"
+NEW='{"name":"Smoke test coat","price":12.5,"images":["https://img/x.jpg"],"category":"women","size":"M"}'
+expect "anonymous create 401" "401" "$(code -X POST "$API/products" -H 'content-type: application/json' -d "$NEW")"
+expect "non-admin create 403" "403" "$(code -b "$TMP/u.jar" -X POST "$API/products" -H 'content-type: application/json' -d "$NEW")"
+curl -s -c "$TMP/a.jar" -o /dev/null -X POST "$API/auth/login" -H 'content-type: application/json' \
+  -d "{\"identifier\":\"$ADMIN_SEED_EMAIL\",\"password\":\"$ADMIN_SEED_PASSWORD\"}"
+created="$(curl -s -b "$TMP/a.jar" -X POST "$API/products" -H 'content-type: application/json' -d "$NEW")"
+NEWID="$(echo "$created" | jq -r '._id')"
+[ "$NEWID" != "null" ] && ok "admin create" || fail "admin create: $created"
+expect "admin patch" "0" "$(curl -s -b "$TMP/a.jar" -X PATCH "$API/products/$NEWID" -H 'content-type: application/json' -d '{"price":0}' | jq '.price')"
+expect "admin delete 204" "204" "$(code -b "$TMP/a.jar" -X DELETE "$API/products/$NEWID")"
+
+echo "== cart (through user JWT)"
+expect "cart needs auth" "401" "$(code "$API/cart")"
+curl -s -b "$TMP/u.jar" -o /dev/null -X POST "$API/cart/items" -H 'content-type: application/json' -d "{\"productId\":\"$PID1\",\"quantity\":2}"
+MERGE_BODY="{\"items\":[{\"productId\":\"$PID1\",\"quantity\":1},{\"productId\":\"$PID2\",\"quantity\":2}]}"
+merged="$(curl -s -b "$TMP/u.jar" -X POST "$API/cart/merge" -H 'content-type: application/json' -d "$MERGE_BODY")"
+expect "merge guest cart" "5" "$(echo "$merged" | jq '.totalQuantity')"
+expect "cart populated" "true" "$(curl -s -b "$TMP/u.jar" "$API/cart" | jq '(.items|all(.product.name!=null)) and .subtotal>0')"
+expect "set quantity 0 removes" "1" "$(curl -s -b "$TMP/u.jar" -X PATCH "$API/cart/items/$PID1" -H 'content-type: application/json' -d '{"quantity":0}' | jq '.items|length')"
+expect "clear cart" "204" "$(code -b "$TMP/u.jar" -X DELETE "$API/cart")"
+
+echo "== password reset (via Mailpit)"
+a="$(curl -s -X POST "$API/auth/forgot-password" -H 'content-type: application/json' -d "{\"email\":\"$E\"}")"
+b="$(curl -s -X POST "$API/auth/forgot-password" -H 'content-type: application/json' -d '{"email":"ghost@example.com"}')"
+expect "same message for unknown email" "$a" "$b"
+sleep 1
+msg="$(curl -s "$MAILPIT/api/v1/search?query=to:$E" | jq -r '.messages[0].ID')"
+TOKEN="$(curl -s "$MAILPIT/api/v1/message/$msg" | jq -r '.HTML' | grep -o 'reset-password/[A-Za-z0-9._-]*' | head -1 | cut -d/ -f2)"
+[ -n "$TOKEN" ] && ok "reset email delivered" || fail "no reset token found in email"
+LOGINTOKEN="$(grep access_token "$TMP/u.jar" | awk '{print $7}')"
+expect "login token rejected as reset token" "400" "$(code -X POST "$API/auth/reset-password/$LOGINTOKEN" -H 'content-type: application/json' -d '{"password":"hijack-password-1"}')"
+expect "reset works" "200" "$(code -X POST "$API/auth/reset-password/$TOKEN" -H 'content-type: application/json' -d '{"password":"brand-new-password-1"}')"
+expect "reset token is single use" "400" "$(code -X POST "$API/auth/reset-password/$TOKEN" -H 'content-type: application/json' -d '{"password":"another-password-1"}')"
+NEW_BODY="{\"identifier\":\"$E\",\"password\":\"brand-new-password-1\"}"
+expect "login with new password" "200" "$(code -X POST "$API/auth/login" -H 'content-type: application/json' -d "$NEW_BODY")"
+
+echo "== gateway"
+expect "internal email endpoint is not exposed" "404" "$(code -X POST "$BASE/internal/email" -H 'content-type: application/json' -d '{}')"
+echo; echo "smoke: $pass checks passed"

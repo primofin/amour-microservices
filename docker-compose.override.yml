@@ -1,0 +1,132 @@
+# Loaded automatically by `docker compose up`: local dev with hot reload (tsx watch + bind-mounted sources).
+# Not used in production (`docker compose -f docker-compose.yml ...`).
+# Changes to packages/common need a container restart (it is built once at start).
+
+x-dev: &dev
+  image: amour-dev
+  command:
+    ['sh', '-c', 'npm run build -w @amour/common && npm run dev -w @amour/$$SERVICE']
+  environment: &dev-env
+    NODE_ENV: development
+    LOG_LEVEL: ${LOG_LEVEL:-debug}
+    COOKIE_SECURE: 'false'
+
+services:
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    networks: [internal]
+    ports:
+      - '127.0.0.1:8025:8025'
+
+  traefik:
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedByDefault=false
+      - --providers.docker.network=amour_internal
+      - --entrypoints.web.address=:8080
+      - --entrypoints.traefik.address=:8081
+      - --ping=true
+      - --accesslog=true
+      - --log.level=INFO
+      - --api.dashboard=true
+      - --api.insecure=true
+    ports:
+      - '8080:8080'
+      - '127.0.0.1:8081:8081'
+
+  notification-service:
+    <<: *dev
+    build: { context: ., target: dev }
+    depends_on: [mailpit]
+    environment:
+      <<: *dev-env
+      SERVICE: notification-service
+      SERVICE_NAME: notification-service
+      PORT: '3000'
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?}
+      SMTP_HOST: mailpit
+      SMTP_PORT: '1025'
+      SMTP_SECURE: 'false'
+      MAIL_FROM: ${MAIL_FROM:-AMOUR <no-reply@amour.local>}
+    volumes:
+      - ./packages/common/src:/app/packages/common/src
+      - ./services/notification-service/src:/app/services/notification-service/src
+
+  product-service:
+    <<: *dev
+    build: { context: ., target: dev }
+    environment:
+      <<: *dev-env
+      SERVICE: product-service
+      SERVICE_NAME: product-service
+      PORT: '3000'
+      MONGODB_URI: mongodb://product_service:${MONGO_PRODUCT_SERVICE_PASSWORD}@mongo:27017/product_db?authSource=product_db
+      JWT_SECRET: ${JWT_SECRET:?}
+    volumes:
+      - ./packages/common/src:/app/packages/common/src
+      - ./services/product-service/src:/app/services/product-service/src
+
+  user-service:
+    <<: *dev
+    build: { context: ., target: dev }
+    environment:
+      <<: *dev-env
+      SERVICE: user-service
+      SERVICE_NAME: user-service
+      PORT: '3000'
+      MONGODB_URI: mongodb://user_service:${MONGO_USER_SERVICE_PASSWORD}@mongo:27017/user_db?authSource=user_db
+      JWT_SECRET: ${JWT_SECRET:?}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+      NOTIFICATION_SERVICE_URL: http://notification-service:3000
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      ADMIN_SEED_EMAIL: ${ADMIN_SEED_EMAIL:-}
+      ADMIN_SEED_USERNAME: ${ADMIN_SEED_USERNAME:-}
+      ADMIN_SEED_PASSWORD: ${ADMIN_SEED_PASSWORD:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+    volumes:
+      - ./packages/common/src:/app/packages/common/src
+      - ./services/user-service/src:/app/services/user-service/src
+
+  cart-service:
+    <<: *dev
+    build: { context: ., target: dev }
+    environment:
+      <<: *dev-env
+      SERVICE: cart-service
+      SERVICE_NAME: cart-service
+      PORT: '3000'
+      MONGODB_URI: mongodb://cart_service:${MONGO_CART_SERVICE_PASSWORD}@mongo:27017/cart_db?authSource=cart_db
+      JWT_SECRET: ${JWT_SECRET:?}
+      PRODUCT_SERVICE_URL: http://product-service:3000
+    volumes:
+      - ./packages/common/src:/app/packages/common/src
+      - ./services/cart-service/src:/app/services/cart-service/src
+
+  # One-shot: docker compose run --rm seed   (admin + sample products; idempotent)
+  seed:
+    <<: *dev
+    build: { context: ., target: dev }
+    profiles: [tools]
+    restart: 'no'
+    networks: [internal]
+    depends_on:
+      mongo: { condition: service_healthy }
+    command:
+      - sh
+      - -c
+      - npm run build -w @amour/common && MONGODB_URI=$$MONGODB_URI_PRODUCT npm run seed -w @amour/product-service && MONGODB_URI=$$MONGODB_URI_USER npm run seed:admins -w @amour/user-service
+    environment:
+      <<: *dev-env
+      SERVICE_NAME: seed
+      JWT_SECRET: ${JWT_SECRET:?}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?}
+      NOTIFICATION_SERVICE_URL: http://notification-service:3000
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      ADMIN_SEED_EMAIL: ${ADMIN_SEED_EMAIL:-}
+      ADMIN_SEED_USERNAME: ${ADMIN_SEED_USERNAME:-}
+      ADMIN_SEED_PASSWORD: ${ADMIN_SEED_PASSWORD:-}
+      MONGODB_URI_USER: mongodb://user_service:${MONGO_USER_SERVICE_PASSWORD}@mongo:27017/user_db?authSource=user_db
+      MONGODB_URI_PRODUCT: mongodb://product_service:${MONGO_PRODUCT_SERVICE_PASSWORD}@mongo:27017/product_db?authSource=product_db

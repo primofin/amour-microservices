@@ -1,0 +1,153 @@
+# Production-shaped stack (images from the registry). `docker compose up` also loads
+# docker-compose.override.yml (dev: hot reload, local builds). Production: `docker compose -f docker-compose.yml up -d`.
+# Scale a service: docker compose up -d --scale product-service=3   (Traefik discovers replicas via Docker labels)
+
+x-service: &service
+  restart: unless-stopped
+  networks: [internal]
+  environment: &service-env
+    NODE_ENV: ${NODE_ENV:-production}
+    LOG_LEVEL: ${LOG_LEVEL:-info}
+    PORT: '3000'
+
+services:
+  traefik:
+    image: traefik:v3.6
+    restart: unless-stopped
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedByDefault=false
+      - --providers.docker.network=amour_internal
+      - --entrypoints.web.address=:8080
+      - --entrypoints.traefik.address=:8081
+      - --ping=true
+      - --accesslog=true
+      - --accesslog.format=json
+      - --log.format=json
+    ports:
+      - '8080:8080'
+    volumes:
+      # Docker provider needs the socket. Read-only, but still sensitive: see docs/architecture.md.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    healthcheck:
+      test:
+        ['CMD', 'traefik', 'healthcheck', '--ping', '--entrypoints.traefik.address=:8081']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks: [internal]
+
+  mongo:
+    image: mongo:8
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?run ./scripts/setup-env.sh}
+      MONGO_USER_SERVICE_PASSWORD: ${MONGO_USER_SERVICE_PASSWORD:?}
+      MONGO_PRODUCT_SERVICE_PASSWORD: ${MONGO_PRODUCT_SERVICE_PASSWORD:?}
+      MONGO_CART_SERVICE_PASSWORD: ${MONGO_CART_SERVICE_PASSWORD:?}
+    volumes:
+      - mongo-data:/data/db
+      - ./infra/mongo/init.js:/docker-entrypoint-initdb.d/init.js:ro
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks: [internal]
+
+  notification-service:
+    <<: *service
+    image: ${REGISTRY:-ghcr.io/local}/amour-notification-service:${IMAGE_TAG:-latest}
+    build: { context: ., target: runtime, args: { SERVICE: notification-service } }
+    environment:
+      <<: *service-env
+      SERVICE_NAME: notification-service
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:-AMOUR <no-reply@amour.local>}
+
+  product-service:
+    <<: *service
+    image: ${REGISTRY:-ghcr.io/local}/amour-product-service:${IMAGE_TAG:-latest}
+    build: { context: ., target: runtime, args: { SERVICE: product-service } }
+    depends_on:
+      mongo: { condition: service_healthy }
+    environment:
+      <<: *service-env
+      SERVICE_NAME: product-service
+      MONGODB_URI: mongodb://product_service:${MONGO_PRODUCT_SERVICE_PASSWORD}@mongo:27017/product_db?authSource=product_db
+      JWT_SECRET: ${JWT_SECRET:?}
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.products.rule=PathPrefix(`/api/v1/products`)
+      - traefik.http.routers.products.entrypoints=web
+      - traefik.http.services.products.loadbalancer.server.port=3000
+      - traefik.http.services.products.loadbalancer.healthcheck.path=/readyz
+      - traefik.http.services.products.loadbalancer.healthcheck.interval=10s
+
+  user-service:
+    <<: *service
+    image: ${REGISTRY:-ghcr.io/local}/amour-user-service:${IMAGE_TAG:-latest}
+    build: { context: ., target: runtime, args: { SERVICE: user-service } }
+    depends_on:
+      mongo: { condition: service_healthy }
+    environment:
+      <<: *service-env
+      SERVICE_NAME: user-service
+      MONGODB_URI: mongodb://user_service:${MONGO_USER_SERVICE_PASSWORD}@mongo:27017/user_db?authSource=user_db
+      JWT_SECRET: ${JWT_SECRET:?}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+      NOTIFICATION_SERVICE_URL: http://notification-service:3000
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      ADMIN_SEED_EMAIL: ${ADMIN_SEED_EMAIL:-}
+      ADMIN_SEED_USERNAME: ${ADMIN_SEED_USERNAME:-}
+      ADMIN_SEED_PASSWORD: ${ADMIN_SEED_PASSWORD:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      COOKIE_SECURE: ${COOKIE_SECURE:-}
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.users.rule=PathPrefix(`/api/v1/auth`) || PathPrefix(`/api/v1/users`)
+      - traefik.http.routers.users.entrypoints=web
+      - traefik.http.routers.users.middlewares=auth-ratelimit@docker
+      # Rate limit per client IP. Applied to the whole user-service router (auth + users).
+      - traefik.http.middlewares.auth-ratelimit.ratelimit.average=60
+      - traefik.http.middlewares.auth-ratelimit.ratelimit.period=1m
+      - traefik.http.middlewares.auth-ratelimit.ratelimit.burst=20
+      - traefik.http.services.users.loadbalancer.server.port=3000
+      - traefik.http.services.users.loadbalancer.healthcheck.path=/readyz
+      - traefik.http.services.users.loadbalancer.healthcheck.interval=10s
+
+  cart-service:
+    <<: *service
+    image: ${REGISTRY:-ghcr.io/local}/amour-cart-service:${IMAGE_TAG:-latest}
+    build: { context: ., target: runtime, args: { SERVICE: cart-service } }
+    depends_on:
+      mongo: { condition: service_healthy }
+    environment:
+      <<: *service-env
+      SERVICE_NAME: cart-service
+      MONGODB_URI: mongodb://cart_service:${MONGO_CART_SERVICE_PASSWORD}@mongo:27017/cart_db?authSource=cart_db
+      JWT_SECRET: ${JWT_SECRET:?}
+      PRODUCT_SERVICE_URL: http://product-service:3000
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.cart.rule=PathPrefix(`/api/v1/cart`)
+      - traefik.http.routers.cart.entrypoints=web
+      - traefik.http.services.cart.loadbalancer.server.port=3000
+      - traefik.http.services.cart.loadbalancer.healthcheck.path=/readyz
+      - traefik.http.services.cart.loadbalancer.healthcheck.interval=10s
+
+networks:
+  internal:
+    name: amour_internal
+
+volumes:
+  mongo-data:
