@@ -1,3 +1,4 @@
+/* global db */
 // Runs once, on first start of an empty data volume (mounted into /docker-entrypoint-initdb.d).
 // One database and one least-privilege user per service: no service can read another's data.
 const dbs = [
