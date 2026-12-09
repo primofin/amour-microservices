@@ -1,0 +1,33 @@
+.product {
+  &__list {
+    display: flex;
+    flex-flow: row wrap;
+    justify-content: center;
+    margin-top: 30px;
+  }
+}
+
+.product__results {
+  text-align: center;
+  margin: 30px 0 0;
+}
+
+.product__pager {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  margin: 30px 0;
+
+  button {
+    padding: 8px 16px;
+    border: 1px solid black;
+    background: white;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+  }
+}

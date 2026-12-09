@@ -130,3 +130,19 @@ services:
       ADMIN_SEED_PASSWORD: ${ADMIN_SEED_PASSWORD:-}
       MONGODB_URI_USER: mongodb://user_service:${MONGO_USER_SERVICE_PASSWORD}@mongo:27017/user_db?authSource=user_db
       MONGODB_URI_PRODUCT: mongodb://product_service:${MONGO_PRODUCT_SERVICE_PASSWORD}@mongo:27017/product_db?authSource=product_db
+
+  # Vite dev server with HMR, served through Traefik like everything else.
+  web:
+    <<: *dev
+    build: { context: ., dockerfile: Dockerfile, target: dev }
+    command: ['sh', '-c', 'npm run build -w @amour/common && npm run dev -w @amour/web']
+    environment:
+      <<: *dev-env
+      API_PROXY_TARGET: http://traefik:8080
+    labels:
+      - traefik.http.services.web.loadbalancer.server.port=5173
+    volumes:
+      - ./packages/common/src:/app/packages/common/src
+      - ./apps/web/src:/app/apps/web/src
+      - ./apps/web/public:/app/apps/web/public
+      - ./apps/web/index.html:/app/apps/web/index.html

@@ -5,7 +5,8 @@
 .github
 legacy
 docs
-infra
+infra/*
+!infra/nginx
 **/.env
 **/.env.*
 !**/.env.example

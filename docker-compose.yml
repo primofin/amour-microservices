@@ -145,6 +145,22 @@ services:
       - traefik.http.services.cart.loadbalancer.healthcheck.path=/readyz
       - traefik.http.services.cart.loadbalancer.healthcheck.interval=10s
 
+  web:
+    restart: unless-stopped
+    image: ${REGISTRY:-ghcr.io/local}/amour-web:${IMAGE_TAG:-latest}
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        VITE_VAT_RATE: ${VITE_VAT_RATE:-0.01}
+    networks: [internal]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.web.rule=PathPrefix(`/`)
+      - traefik.http.routers.web.priority=1
+      - traefik.http.routers.web.entrypoints=web
+      - traefik.http.services.web.loadbalancer.server.port=8080
+
 networks:
   internal:
     name: amour_internal

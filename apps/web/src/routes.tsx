@@ -1,0 +1,59 @@
+import { lazy, Suspense } from 'react'
+import { Route, Routes } from 'react-router'
+import RequireAuth from './components/RequireAuth'
+import Auth from './pages/Auth'
+import Cart from './pages/Cart'
+import ForgotPassword from './pages/ForgotPassword'
+import Home from './pages/Home'
+import NoMatch from './pages/NoMatch'
+import Product from './pages/Product'
+import ResetPassword from './pages/ResetPassword'
+
+// Rarely visited pages are loaded on demand
+const AddProduct = lazy(() => import('./pages/AddProduct'))
+const UpdateProduct = lazy(() => import('./pages/UpdateProduct'))
+const UserProfile = lazy(() => import('./pages/UserProfile'))
+
+export default function AppRoutes() {
+  return (
+    <Suspense fallback={<p role="status">Loading…</p>}>
+      <Routes>
+        <Route path="/" element={<Home title="AMOUR Finland" />} />
+        <Route path="/newin" element={<Home title="NEW IN" />} />
+        <Route path="/women" element={<Home title="WOMEN" category="women" />} />
+        <Route path="/men" element={<Home title="MEN" category="men" />} />
+        <Route path="/kids" element={<Home title="KIDS" category="kids" />} />
+        <Route path="/auth" element={<Auth />} />
+        <Route path="/auth/forgot-password" element={<ForgotPassword />} />
+        <Route path="/auth/reset-password/:token" element={<ResetPassword />} />
+        <Route path="/checkout/cart" element={<Cart />} />
+        <Route path="/products/:productId" element={<Product />} />
+        <Route
+          path="/products/update/:productId"
+          element={
+            <RequireAuth admin>
+              <UpdateProduct />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/user/:userId"
+          element={
+            <RequireAuth>
+              <UserProfile />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/admin/addnewproduct"
+          element={
+            <RequireAuth admin>
+              <AddProduct />
+            </RequireAuth>
+          }
+        />
+        <Route path="*" element={<NoMatch />} />
+      </Routes>
+    </Suspense>
+  )
+}

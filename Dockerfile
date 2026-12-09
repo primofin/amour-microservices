@@ -10,8 +10,9 @@ FROM base AS dev
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY packages ./packages
 COPY services ./services
+COPY apps ./apps
 RUN npm ci --include-workspace-root --workspace=@amour/common --workspace=@amour/user-service --workspace=@amour/product-service \
-    --workspace=@amour/cart-service --workspace=@amour/notification-service
+    --workspace=@amour/cart-service --workspace=@amour/notification-service --workspace=@amour/web
 ENV NODE_ENV=development
 RUN chown -R node:node /app
 USER node
