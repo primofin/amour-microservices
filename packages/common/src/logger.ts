@@ -30,3 +30,8 @@ export function requestLogging(logger: Logger): RequestHandler {
     autoLogging: { ignore: (req) => req.url === '/healthz' || req.url === '/readyz' },
   })
 }
+
+/** The request-scoped logger (carries the request id), or the fallback outside a request. */
+export function logFor(req: unknown, fallback: Logger): Logger {
+  return (req as { log?: Logger }).log ?? fallback
+}

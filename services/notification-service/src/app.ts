@@ -5,6 +5,7 @@ import {
   errorHandler,
   healthRouter,
   internalEmailSchema,
+  logFor,
   notFoundHandler,
   requestLogging,
   requireInternalKey,
@@ -29,7 +30,7 @@ export function createApp({ email, internalApiKey, logger }: AppDeps) {
   app.post('/internal/email', requireInternalKey(internalApiKey), async (req, res) => {
     const message = internalEmailSchema.parse(req.body)
     await email.send(message)
-    req.log.info({ subject: message.subject }, 'email sent')
+    logFor(req, logger).info({ subject: message.subject }, 'email sent')
     res.status(202).json({ status: 'queued' })
   })
 
