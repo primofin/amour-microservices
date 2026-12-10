@@ -15,19 +15,25 @@ flowchart LR
   Traefik -->|"/api/v1/auth, /api/v1/users"| User["user-service"]
   Traefik -->|"/api/v1/products"| Product["product-service<br/>(scalable ×N)"]
   Traefik -->|"/api/v1/cart"| Cart["cart-service"]
+  Traefik -->|"/api/v1/orders"| Order["order-service"]
 
   Cart -->|"GET /products?ids= (timeout + 1 retry)"| Product
+  Order -->|"GET/DELETE /cart as the user"| Cart
+  Order -->|"POST /internal/stock/* + API key"| Product
+  Order -->|"Checkout Session (HTTPS)"| Stripe(["Stripe (test mode)"])
   User -->|"POST /internal/email + API key"| Notify["notification-service"]
   Notify -->|SMTP| Mail[("Mailpit (dev) / SendGrid relay (prod)")]
 
   User --- UDB[("user_db")]
   Product --- PDB[("product_db")]
   Cart --- CDB[("cart_db")]
+  Order --- ODB[("order_db")]
 
   subgraph mongo[MongoDB: one database and one least-privilege user per service]
     UDB
     PDB
     CDB
+    ODB
   end
 
   subgraph obs["Optional: docker-compose.logging.yml"]
@@ -36,6 +42,7 @@ flowchart LR
   User -. "JSON logs (pino) to stdout" .-> Filebeat
   Product -.-> Filebeat
   Cart -.-> Filebeat
+  Order -.-> Filebeat
   Notify -.-> Filebeat
 ```
 
@@ -57,6 +64,39 @@ sequenceDiagram
   C-->>B: { items, totalQuantity, subtotal }
 ```
 
+## Request flow: checkout and payment (Stripe test mode)
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant O as order-service
+  participant C as cart-service
+  participant P as product-service
+  participant S as Stripe
+  B->>O: POST /api/v1/orders {shipping}
+  O->>C: GET /cart (token minted for the user)
+  C-->>O: lines with current prices and stock
+  O->>P: POST /internal/stock/reserve (all or nothing)
+  O->>O: save order (pending), prices in cents + VAT
+  O->>S: create Checkout Session (idempotency key = order id)
+  O-->>B: { order, checkoutUrl }
+  B->>S: pays on Stripe's hosted page
+  S-->>B: redirect to /checkout/success?order=…
+  B->>O: POST /orders/:id/confirm
+  O->>S: retrieve session (is it paid?)
+  O->>O: pending → paid (compare-and-set, once)
+  O->>P: POST /internal/stock/sold
+  O->>C: DELETE /cart
+  O-->>B: paid order → confirmation page
+```
+
+Design notes:
+- **Stripe-hosted page**: no card data touches our code. Amounts sent to Stripe are the order's integer cents (VAT as its own line), so the charge equals `totalCents`.
+- **No webhook**: the return visit verifies the payment by asking Stripe, which keeps local setup to one key (no Stripe CLI, no public URL). The cost: if the shopper pays and then closes the tab before returning, the order stays `pending` until it is next read (orders list or a new checkout): then order-service asks Stripe, marks it paid if it was, and releases the stock if the session expired. A webhook would remove that delay and is the first thing to add for production.
+- **Stock is reserved at checkout** and released on cancel, failure or expiry; stale pending orders are settled lazily (no background job).
+- **Exactly once**: state changes are compare-and-set on the status (`pending → paid | cancelled`), so repeated or concurrent confirm/cancel calls cannot double-count sold units or double-release stock.
+- Trade-off: reserve/release/sold are separate calls between services without a distributed transaction. Failures after the money is taken (sold counter, emptying the bag) are logged and do not undo the order.
+
 ## Services
 
 | Service | Responsibility | Data |
@@ -65,6 +105,7 @@ sequenceDiagram
 | `user-service` | register, login, Google OAuth, profile, password reset | `user_db.users` |
 | `product-service` | catalogue, text search, sorting (newest / top sales / price), discount, rating and sold fields, colours and a stock table (sku), admin CRUD | `product_db.products` |
 | `cart-service` | per-user cart (lines per product, colour and size), merge, stock checks, populated via product-service | `cart_db.carts` (TTL 90 days idle) |
+| `order-service` | checkout (Stripe Checkout Session), order history, stock reservation, payment verification on return | `order_db.orders` |
 | `notification-service` | email over SMTP; SMS behind an interface (stub) | none |
 | `packages/common` | JWT auth middleware, errors, logger, env helper, zod schemas (also used by the web forms) | |
 
@@ -99,13 +140,14 @@ Production: `docker compose -f docker-compose.yml pull && docker compose -f dock
 - The ELK overlay disables Elasticsearch security and binds to localhost: development only.
 - Production images run as a non-root user and have health checks; secrets come only from `.env`.
 - Known limitation: cart updates are read-modify-write without optimistic locking (concurrent edits of one user's cart: last write wins).
-- Known limitation: stock is checked, not reserved. Two shoppers can both put the last unit in their bags; there is no decrement until an order service exists, and the checks run again when that service reserves stock.
+- Known limitation: bags do not reserve stock. Two shoppers can both put the last unit in their bags; stock is reserved when one of them starts checkout and the other then gets `409 out_of_stock`.
+- Payments: the Stripe secret key lives only in the order-service environment (`STRIPE_SECRET_KEY`). `/internal/stock/*` is guarded by the shared internal key and not routed by Traefik.
 - The seed service only exists in the dev override (it needs `tsx`); in production create admins through `ADMIN_EMAILS` + Google, or run the seed from the dev image.
 
 ## Next steps (out of scope for now)
 
 - **Message broker (RabbitMQ or NATS)** for notifications (retries, decoupling, no lost emails when notification-service is down) and for the future order/payment flow.
-- Order service and payment service (Stripe); the legacy `orderBy` / order endpoints were dropped for this. Once orders exist, `sold` should be computed from them (and `rating` from a reviews service) instead of being typed in by an admin.
+- Stripe webhook (`checkout.session.completed`, `expired`) so orders settle without the shopper returning; refunds; order emails through notification-service; order status for fulfilment (shipped, delivered). `rating` could come from a reviews service instead of being typed in by an admin.
 - SMS provider behind the existing `SmsChannel` interface.
 - Refresh tokens / revocation list (ban takes effect immediately).
 - Kubernetes manifests; a data-migration script from the old Heroku MongoDB (only the restore steps are documented in `docs/migration.md`).

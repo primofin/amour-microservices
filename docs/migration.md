@@ -53,7 +53,8 @@ Models: `User` (keeps legacy fields: username, firstName, lastName, email, passw
 | `*` | 404 | `NotFoundPage` |
 | Header | Logo, nav, search, account link, cart badge, mobile menu | same; badge = total quantity |
 | Footer, EmptyCart, CheckoutSidebar, CartItem | | ported, SCSS kept |
-| "my orders / returns / invoice data / ABOUT US / Go to checkout" | Dead `#` links | stay as placeholders |
+| "my orders", "Go to checkout" | Dead `#` links | **implemented**: `/orders` and `/checkout` (Stripe test mode, order-service) |
+| "my returns / invoice data / ABOUT US" | Dead `#` links | stay as placeholders |
 
 Removed from client: redux, react-redux, redux-thunk, redux-saga, MUI, react-helmet, react-alice-carousel, formik, yup, axios, CRA/react-scripts, serviceWorker, `serve`. Replaced by Vite, TanStack Query, Zustand, RHF+Zod, typed `fetch` wrapper, CSS scroll-snap carousel.
 
@@ -105,4 +106,4 @@ Additional defects found (new, all addressed by the new design):
 
 ## 5. Storefront redesign (marketplace look)
 
-After the migration the storefront was restyled to a marketplace layout and products gained three optional fields: `originalPrice` (discount display), `rating` and `sold`. They are additive: restored legacy documents keep working (no discount, no rating, `sold` reads as 0), so the restore steps above are unchanged. `rating` and `sold` are admin-entered until reviews and order services exist. A new `sort` query (`newest`, `sold`, `priceAsc`, `priceDesc`) powers the sort tabs.
+After the migration the storefront was restyled to a marketplace layout and products gained three optional fields: `originalPrice` (discount display), `rating` and `sold`. They are additive: restored legacy documents keep working (no discount, no rating, `sold` reads as 0), so the restore steps above are unchanged. `rating` and `sold` are admin-entered (order-service adds each paid order's units to `sold`; `rating` still waits for a reviews service). A new `sort` query (`newest`, `sold`, `priceAsc`, `priceDesc`) powers the sort tabs.

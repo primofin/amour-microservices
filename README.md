@@ -1,10 +1,10 @@
 # AMOUR platform
 
-Containerised microservices monorepo (npm workspaces, Node 24 LTS, TypeScript strict, ESM): React storefront, user / product / cart / notification services, Traefik gateway, MongoDB (one database per service).
+Containerised microservices monorepo (npm workspaces, Node 24 LTS, TypeScript strict, ESM): React storefront, user / product / cart / order / notification services, Traefik gateway, MongoDB (one database per service).
 
 ```
 apps/web                   React client
-services/*                 user, product, cart, notification services (each has a README and .env.example)
+services/*                 user, product, cart, order, notification services (each has a README and .env.example)
 packages/common            shared auth, errors, logger, env helper, zod schemas
 infra/                     mongo init, nginx, api-docs (Swagger UI + openapi.json), elk (filebeat)
 docs/                      architecture.md (diagrams), api.md, migration.md (legacy → new map + restore steps)
@@ -20,6 +20,9 @@ docs/                      architecture.md (diagrams), api.md, migration.md (leg
 - Product page: photo gallery (per-colour photos), sticky details panel, colour swatches, size picker with sold-out sizes disabled, "Only N left", add to bag / buy now
 - Colours, sizes and stock: every product can have a stock table (colour × size → units). The bag keeps one line per colour and size, never lets you order more than the stock (also enforced by the API with `409`), and guest bags are capped at the stock when they merge on login
 - Bag: guest cart in `localStorage` that merges into the server cart on login; quantity controls and order summary with VAT (`VITE_VAT_RATE`)
+- Checkout (Stripe **test mode**, for demos): address form, then Stripe's hosted payment page, a confirmation page with the order number, "My orders" in the account area. See [Payments](#payments-stripe-test-mode)
+
+**Orders**: the bag becomes a pending order with prices and stock re-read from the services (never trusted from the browser); stock is reserved while the payment is open, counted as sold once Stripe confirms, and released if the shopper cancels or abandons the checkout. Admins see every order under Account → All orders.
 
 **Accounts**: register / login (httpOnly JWT cookie), Google OAuth, forgot / reset password by email, profile editing, rate-limited credential endpoints.
 
@@ -39,6 +42,27 @@ docker compose run --rm seed           # admin + sample products
 ```
 
 App: http://localhost:8080 · **API docs (Swagger UI): http://localhost:8080/api/docs** · Mailpit (dev email): http://localhost:8025 · Traefik dashboard: http://localhost:8081
+
+## Payments (Stripe test mode)
+
+Checkout uses Stripe's hosted payment page, so no card data ever touches this code. It stays switched off until you add a **test** key:
+
+1. Create a free Stripe account and copy the secret test key (`sk_test_…`) from https://dashboard.stripe.com/test/apikeys
+2. Put it in your local `.env` yourself (never in chat, never committed): `STRIPE_SECRET_KEY=sk_test_...`
+3. `docker compose up -d order-service` (restarts it with the key)
+4. Pay with the test card `4242 4242 4242 4242`, any future expiry, any CVC.
+
+Without a key, checkout answers `503 payments_not_configured` and the web app says payments are not set up; nothing is reserved. There is no webhook: when the shopper returns from Stripe, order-service asks Stripe whether the session was paid, so no Stripe CLI is needed locally. If the shopper closes the tab before returning, the order stays `pending` and its stock is released the next time orders are read after the Stripe session expired (about 30 minutes). Details: `docs/architecture.md`.
+
+An existing dev database needs the new `order_service` Mongo user once (the init script only runs on an empty volume):
+
+```
+set -a; . ./.env; set +a
+docker compose exec mongo mongosh -u root -p "$MONGO_ROOT_PASSWORD" --authenticationDatabase admin --eval \
+  "db.getSiblingDB('order_db').createUser({user:'order_service',pwd:'$MONGO_ORDER_SERVICE_PASSWORD',roles:[{role:'readWrite',db:'order_db'}]})"
+```
+
+(`./scripts/setup-env.sh` only fills a new `.env`; add `MONGO_ORDER_SERVICE_PASSWORD=<random>` and `STRIPE_SECRET_KEY=` to an older one.)
 
 ## Checks
 

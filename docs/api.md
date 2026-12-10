@@ -51,7 +51,19 @@ Errors share one envelope: `{ "error": { "code", "message", "details?" } }`. Val
 | `POST /cart/merge` | `{ items: [{ productId, color?, size?, quantity }] }` | sums with the server cart (cap 99 and the stock), ignores unknown products, colours and sizes |
 | `DELETE /cart` | | `204` |
 
-Cart lines are identified by product id, colour and size, so two sizes of one product are two lines. Matching is case-insensitive and the stored spelling is the product's. Stock is checked when adding or changing a line, not reserved: it is not decremented until an order service exists. Product-service unavailable → `502`.
+Cart lines are identified by product id, colour and size, so two sizes of one product are two lines. Matching is case-insensitive and the stored spelling is the product's. Stock is checked when adding or changing a line, not reserved; it is reserved by order-service at checkout. Product-service unavailable → `502`.
+
+## order-service (user id always from the JWT; Stripe test mode)
+
+| Endpoint | Body | Notes |
+|---|---|---|
+| `POST /orders` | `{ shipping: { fullName, line1, line2?, city, postalCode, country } }` | Turns the bag into a `pending` order (prices and stock read from the services, never from the request), reserves the stock and opens a Stripe Checkout Session. `201 { order, checkoutUrl }`: send the browser to `checkoutUrl`. `503 payments_not_configured` without a Stripe key (nothing reserved), `400` empty bag or bad address, `409 out_of_stock` |
+| `GET /orders?all=&page=&limit=` | | Your orders, newest first. `all=true` is admin only (`403` otherwise) |
+| `GET /orders/:id` | | Owner or admin. Someone else's order is `404` |
+| `POST /orders/:id/confirm` | none | Back from Stripe: asks Stripe whether the session was paid. Paid → `paid`, units counted as sold, bag emptied. Expired → `cancelled`, stock released. Idempotent |
+| `POST /orders/:id/cancel` | none | Releases the reserved stock, closes the Stripe session, keeps the bag. If it was actually paid, returns the paid order; a paid order cannot be cancelled (`409`) |
+
+Order statuses: `pending` (payment open, stock reserved), `paid`, `cancelled`. Amounts are integer euro cents; `totalCents = subtotalCents + vatCents` and is exactly what Stripe charges. Lines are snapshots (name, image, colour, size, unit price) so history survives product edits and deletions. The Stripe session id is never returned.
 
 ## Health (every service, not routed publicly except through the service path prefixes)
 
@@ -59,4 +71,7 @@ Cart lines are identified by product id, colour and size, so two sizes of one pr
 
 ## Internal (not routed by the gateway)
 
-notification-service `POST /internal/email` `{ to, subject, html, text? }` with header `x-internal-api-key`.
+All need the header `x-internal-api-key` (the shared `INTERNAL_API_KEY`). Traefik does not route `/internal/*`, so they are only reachable inside the Docker network.
+
+- notification-service `POST /internal/email` `{ to, subject, html, text? }`
+- product-service `POST /internal/stock/reserve | release | sold` `{ items: [{ productId, color?, size?, quantity }] }` → `204`. `reserve` decrements stock atomically per line and is all-or-nothing (lines already taken are given back if a later one fails; `409 out_of_stock`). `release` gives stock back. `sold` adds to the product's `sold` counter. Used by order-service.
