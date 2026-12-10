@@ -10,6 +10,24 @@ infra/                     mongo init, nginx, api-docs (Swagger UI + openapi.jso
 docs/                      architecture.md (diagrams), api.md, migration.md (legacy → new map + restore steps)
 ```
 
+## Features
+
+**Storefront** (editorial, Gymshark-inspired look: white/black palette, square corners, Barlow Condensed + Inter)
+- Announcement bar, centred wordmark header with category links, search, account and bag icons; hamburger menu on mobile
+- Home: full-bleed hero carousel, "New in" and "Best sellers" product rows, shop-by-category tiles, then the full catalogue
+- Category pages (`/women`, `/men`, `/kids`, `/newin`) with title, product count and a "Filter & Sort" panel (newest, best selling, price low/high, relevancy when searching) and pagination
+- Product cards: discount (`-25%`) or "Best seller" tag, rating, subtitle, struck-through original price, second photo on hover
+- Product page: photo gallery, sticky details panel, size, add to bag / buy now
+- Bag: guest cart in `localStorage` that merges into the server cart on login; quantity controls and order summary with VAT (`VITE_VAT_RATE`)
+
+**Accounts**: register / login (httpOnly JWT cookie), Google OAuth, forgot / reset password by email, profile editing, rate-limited credential endpoints.
+
+**Admin** (emails in `ADMIN_EMAILS`): add, edit and delete products (price, original price, rating, units sold, images, category, size).
+
+**Platform**: Traefik gateway, one MongoDB database per service, OpenAPI docs at `/api/docs`, optional ELK logging overlay (`docker-compose.logging.yml`), CI to GHCR.
+
+Hero copy, hero/tile images and the announcement text are placeholders in `apps/web/src/lib/config.ts`. Seeded product photos are random picsum images.
+
 ## Quick start
 
 ```

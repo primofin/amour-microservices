@@ -92,7 +92,7 @@ Additional defects found (new, all addressed by the new design):
 | D22 | Cart header "QTY" counts lines not quantities; VAT is `* 1.01` (1%?) | Count quantities; **needs your decision on VAT** (see plan) |
 | D23 | Admin "delete product" does an unawaited chain of dispatches then navigates | Mutation + cache invalidation |
 | D24 | Search fetches the entire catalogue and filters in the browser | Server text search |
-| D25 | Carousel images hot-link third-party retail sites (mango, reserved) | Kept as-is, moved to a config list; flagged |
+| D25 | Carousel images hot-link third-party retail sites (mango, reserved) | Replaced by placeholder hero slides in `apps/web/src/lib/config.ts` |
 
 ## 4. Restoring the old data (documented only, no script)
 

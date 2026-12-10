@@ -61,7 +61,7 @@ sequenceDiagram
 
 | Service | Responsibility | Data |
 |---|---|---|
-| `apps/web` | React 19 + Vite SPA: catalogue, product, cart (guest + server + merge), auth, profile, admin | `localStorage` guest cart (ids + quantities) |
+| `apps/web` | React 19 + Vite SPA: hero/rails/tiles home, filterable catalogue, product page, bag (guest + server + merge), auth, profile, admin; restyled editorial look (tokens in `src/styles/abstracts/_variables.scss`, copy in `src/lib/config.ts`) | `localStorage` guest cart (ids + quantities) |
 | `user-service` | register, login, Google OAuth, profile, password reset | `user_db.users` |
 | `product-service` | catalogue, text search, sorting (newest / top sales / price), discount, rating and sold fields, admin CRUD | `product_db.products` |
 | `cart-service` | per-user cart, merge, populated via product-service | `cart_db.carts` (TTL 90 days idle) |
