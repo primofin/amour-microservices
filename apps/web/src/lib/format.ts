@@ -21,3 +21,25 @@ export function formatSold(n: number): string {
   if (n >= 1000) return `${trim(n / 1000)}k`
   return String(n)
 }
+
+/** Products at or above this many units sold earn the "Best seller" tag. */
+export const BEST_SELLER_MIN_SOLD = 2000
+
+/** The single tag shown on a product photo: a discount beats "Best seller". */
+export function productTag(p: {
+  price: number
+  originalPrice?: number
+  sold?: number
+}): { label: string; dark: boolean } | null {
+  const off = discountPercent(p.price, p.originalPrice)
+  if (off !== null) return { label: `-${off}%`, dark: true }
+  if ((p.sold ?? 0) >= BEST_SELLER_MIN_SOLD) return { label: 'Best seller', dark: false }
+  return null
+}
+
+const capitalise = (s: string) => (s ? s[0]!.toUpperCase() + s.slice(1) : s)
+
+/** Grey line under a product name: "Women · Summer". */
+export function productSubtitle(p: { category: string; variants?: string[] }): string {
+  return [p.category, ...(p.variants ?? []).slice(0, 1)].map(capitalise).join(' · ')
+}

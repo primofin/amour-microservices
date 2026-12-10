@@ -23,7 +23,7 @@ export default function LoginForm() {
 
   return (
     <div className="form__wrapper">
-      <div className="form__title">Are you a user? </div>
+      <div className="form__title">Log in</div>
       <form
         className="form__content"
         onSubmit={handleSubmit((v) => login.mutate(v))}

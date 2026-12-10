@@ -4,9 +4,9 @@ import './emptyCart.scss'
 export default function EmptyCart() {
   return (
     <section className="empty-cart">
-      <h1 className="empty-cart__header">Your cart is empty</h1>
+      <h1 className="empty-cart__header">Your bag is empty</h1>
       <p>
-        If you have added products to your cart during a previous visit, try logging into
+        If you have added products to your bag during a previous visit, try logging into
         your account.
       </p>
       <p className="empty-cart__break"> OR CONTINUE SHOPPING</p>

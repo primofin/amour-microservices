@@ -1,35 +1,25 @@
 @use '../../styles/abstracts/variables' as *;
-@use '../../styles/abstracts/mixins' as *;
 
 .auth {
   &__wrapper {
     display: flex;
     flex-direction: column;
     min-height: 100vh;
-    background: $primary;
-
-    // keep the footer on the page background
-    .footer {
-      margin-top: 0;
-    }
   }
   &__content {
     flex: 1;
     display: flex;
-    align-items: center;
     justify-content: center;
-    padding: 40px 12px;
+    padding: 64px $gutter 24px;
   }
   &__card {
     width: 100%;
     max-width: 420px;
-    padding: 28px 30px 24px;
-    background: $surface;
-    border-radius: $radius;
-    box-shadow: 0 3px 10px 0 rgba(0, 0, 0, 0.14);
   }
   &__switch {
-    margin: 22px 0 0;
+    margin: 28px 0 0;
+    padding-top: 24px;
+    border-top: 1px solid $border;
     color: $muted;
     text-align: center;
   }
@@ -37,12 +27,10 @@
     padding: 0;
     border: 0;
     background: none;
-    color: $primary;
-    font-weight: 700;
+    color: $ink;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
     cursor: pointer;
-
-    &:hover {
-      text-decoration: underline;
-    }
   }
 }

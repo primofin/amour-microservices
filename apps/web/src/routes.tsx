@@ -18,8 +18,8 @@ export default function AppRoutes() {
   return (
     <Suspense fallback={<p role="status">Loading…</p>}>
       <Routes>
-        <Route path="/" element={<Home title="AMOUR Finland" />} />
-        <Route path="/newin" element={<Home title="NEW IN" />} />
+        <Route path="/" element={<Home title="AMOUR Finland" landing />} />
+        <Route path="/newin" element={<Home title="NEW IN" copy="newin" />} />
         <Route path="/women" element={<Home title="WOMEN" category="women" />} />
         <Route path="/men" element={<Home title="MEN" category="men" />} />
         <Route path="/kids" element={<Home title="KIDS" category="kids" />} />

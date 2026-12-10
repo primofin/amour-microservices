@@ -163,6 +163,26 @@ describe('discount, rating and sold', () => {
     await request(app).get('/api/v1/products?sort=random').expect(400)
   })
 
+  it('an explicit sort beats search relevance, including newest', async () => {
+    await create({ ...valid, name: 'Dress dress dress', price: 10, sold: 1 }) // strongest text match, oldest
+    await new Promise((r) => setTimeout(r, 20))
+    await create({
+      ...valid,
+      name: 'Plain thing',
+      description: 'a dress',
+      price: 5,
+      sold: 9,
+    })
+    const names = async (qs: string) =>
+      (
+        await request(app).get(`/api/v1/products?q=dress&${qs}`).expect(200)
+      ).body.items.map((p: { name: string }) => p.name)
+    expect(await names('')).toEqual(['Dress dress dress', 'Plain thing']) // relevance
+    expect(await names('sort=newest')).toEqual(['Plain thing', 'Dress dress dress'])
+    expect(await names('sort=sold')).toEqual(['Plain thing', 'Dress dress dress'])
+    expect(await names('sort=priceAsc')).toEqual(['Plain thing', 'Dress dress dress'])
+  })
+
   it('treats legacy documents without the new fields as sold 0, no discount', async () => {
     await ProductModel.collection.insertOne({
       name: 'Legacy',

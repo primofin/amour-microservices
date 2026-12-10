@@ -10,61 +10,47 @@
 
   &__main {
     flex: 1;
-    padding-top: 16px;
-    padding-bottom: 8px;
+    padding-top: 44px;
+    padding-bottom: 80px;
   }
 
   &__title {
-    margin: 0 0 4px;
-    font-size: 22px;
-    font-weight: 500;
+    @include display(52px);
 
     small {
-      margin-left: 6px;
+      margin-left: 10px;
       color: $muted;
-      font-size: 13px;
+      font-family: $font-body;
+      font-size: 14px;
       font-weight: 400;
+      letter-spacing: 0;
     }
   }
 
   &__notice {
-    margin: 0 0 12px;
+    margin: 10px 0 24px;
     color: $muted;
-    font-size: 13px;
   }
 
-  &__columns {
+  &__layout {
     display: grid;
-    grid-template-columns:
-      minmax(0, 46%) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)
-      48px;
-    gap: 8px;
-    padding: 14px 16px;
-    background: $surface;
-    border-radius: $radius;
-    box-shadow: $shadow-card;
-    color: $muted;
-    text-align: center;
-
-    span:first-child {
-      text-align: left;
-    }
+    grid-template-columns: minmax(0, 1fr) 380px;
+    gap: 48px;
+    align-items: start;
 
     @include responsive(small-device) {
-      display: none;
+      grid-template-columns: 1fr;
+      gap: 24px;
     }
   }
 
   &__list {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    margin-top: 12px;
+    border-top: 1px solid $border;
   }
 
   &__empty__wrapper {
     display: flex;
     justify-content: center;
-    padding: 40px 0;
+    padding: 56px 0;
   }
 }

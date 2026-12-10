@@ -3,112 +3,100 @@
 .product {
   &__wrapper {
     position: relative;
-    display: flex;
     background: $surface;
-    border: 1px solid transparent;
-    border-radius: $radius;
-    box-shadow: $shadow-card;
-    transition:
-      transform 0.1s,
-      box-shadow 0.1s,
-      border-color 0.1s;
-
-    &:hover {
-      transform: translateY(-1px);
-      border-color: $primary;
-      box-shadow: $shadow-hover;
-    }
   }
 
   &__figure {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
     margin: 0;
+  }
+
+  &__media {
+    position: relative;
+    aspect-ratio: 4 / 5;
+    overflow: hidden;
+    background: $image-bg;
   }
 
   &__link {
     display: block;
+    height: 100%;
 
     // stretched link
     &::after {
       content: '';
       position: absolute;
       inset: 0;
+      z-index: 2;
     }
   }
 
   &__photo {
     display: block;
     width: 100%;
-    aspect-ratio: 1;
+    height: 100%;
     object-fit: cover;
-    background: $page-bg;
+
+    // second photo fades in on hover
+    &--alt {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+  }
+  &__wrapper:hover &__photo--alt {
+    opacity: 1;
   }
 
-  &__badge {
+  &__tag {
     position: absolute;
-    top: 0;
-    right: 0;
-    padding: 4px 6px 6px;
-    background: rgba(255, 212, 36, 0.95);
-    color: $primary;
-    font-size: 12px;
-    font-weight: 700;
-    line-height: 1;
-    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 90%, 0 100%);
+    left: 8px;
+    bottom: 8px;
+    z-index: 1;
   }
 
   &__body {
+    padding: 14px 0 0;
+  }
+
+  &__row {
     display: flex;
-    flex: 1;
-    flex-direction: column;
-    gap: 6px;
-    padding: 8px;
+    justify-content: space-between;
+    gap: 8px;
   }
 
   &__name {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    min-height: 2.8em;
     margin: 0;
     font-size: 14px;
-    font-weight: 400;
-    line-height: 1.4;
+    font-weight: 500;
+    line-height: 1.35;
+  }
+
+  &__rating {
+    flex: none;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  &__sub {
+    margin: 4px 0 12px;
+    color: $muted;
   }
 
   &__prices {
     display: flex;
     align-items: baseline;
     flex-wrap: wrap;
-    gap: 6px;
-    margin: 0;
+    gap: 8px;
+    margin: 0 0 20px;
   }
 
   &__price {
-    color: $primary;
-    font-size: 16px;
-    font-weight: 700;
+    font-weight: 500;
   }
 
   &__original {
     color: $muted;
-    font-size: 12px;
-  }
-
-  &__meta {
-    display: flex;
-    justify-content: space-between;
-    gap: 8px;
-    min-height: 16px;
-    margin: 0;
-    color: $muted;
-    font-size: 12px;
-  }
-
-  &__rating svg {
-    color: $star;
+    font-size: 13px;
   }
 }

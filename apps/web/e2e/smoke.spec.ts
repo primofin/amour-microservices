@@ -21,9 +21,9 @@ test('guest browses, adds to cart, logs in and the cart merges', async ({
   await page.goto('/')
   await expect(page.locator('.product__wrapper').first()).toBeVisible()
   await page.locator('.product__wrapper a').first().click()
-  await expect(page.getByRole('button', { name: /add to cart/i })).toBeVisible()
+  await expect(page.getByRole('button', { name: /add to bag/i })).toBeVisible()
 
-  await page.getByRole('button', { name: /add to cart/i }).click()
+  await page.getByRole('button', { name: /add to bag/i }).click()
   await expect(cartCount(page)).toHaveText('1')
   // the guest cart holds ids and quantities only
   const stored = await page.evaluate(() => localStorage.getItem('amour-cart'))
@@ -32,14 +32,14 @@ test('guest browses, adds to cart, logs in and the cart merges', async ({
     quantity: 1,
   })
 
-  await page.getByRole('link', { name: /cart/i }).click()
+  await page.getByRole('link', { name: /bag/i }).click()
   await expect(page.getByText('1 QTY')).toBeVisible()
 
   await page.goto('/auth')
   await page.getByLabel('Username or email').fill(user.username)
   await page.getByLabel('Password', { exact: true }).fill(user.password)
   await page.getByRole('button', { name: /log in to amour/i }).click()
-  await expect(page.getByText(user.username)).toBeVisible()
+  await expect(page.getByRole('link', { name: user.username })).toBeVisible()
 
   // merged into the server cart, local copy cleared
   await expect(cartCount(page)).toHaveText('1')
@@ -82,7 +82,7 @@ test('admin can create, edit and delete a product; a normal user cannot reach ad
   await page.getByLabel('Password', { exact: true }).fill(password!)
   await page.getByRole('button', { name: /log in to amour/i }).click()
   await expect(page).toHaveURL('/') // signed in
-  await page.getByRole('link', { name: /cart/i }).waitFor()
+  await page.getByRole('link', { name: /bag/i }).waitFor()
   await page.goto('/admin/addnewproduct')
 
   const name = `E2E coat ${suffix}`

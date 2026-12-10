@@ -12,7 +12,7 @@ const page = (items: ReturnType<typeof product>[], total = items.length, p = 1) 
 describe('ProductList', () => {
   it('renders products from the API with links to their pages', async () => {
     mockFetch({ 'GET /api/v1/products': () => page([product(1), product(2)]) })
-    renderApp(<ProductList />)
+    renderApp(<ProductList title="Test" />)
     expect(await screen.findByText('Product 1')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Product 2' })).toHaveAttribute(
       'href',
@@ -23,29 +23,23 @@ describe('ProductList', () => {
 
   it('passes the category and the search term to the server', async () => {
     const { calls } = mockFetch({ 'GET /api/v1/products': () => page([product(1)]) })
-    renderApp(<ProductList category="men" />, { route: '/?q=shirt' })
+    renderApp(<ProductList category="men" title="Men" />, { route: '/?q=shirt' })
     await screen.findByText('Product 1')
     expect(calls[0]?.url.searchParams.get('category')).toBe('men')
     expect(calls[0]?.url.searchParams.get('q')).toBe('shirt')
     expect(screen.getByText(/results for/i)).toHaveTextContent('shirt')
   })
 
-  it('sends the chosen sort to the server and marks the active tab', async () => {
+  it('sends the chosen sort to the server and checks the active option', async () => {
     const { calls } = mockFetch({ 'GET /api/v1/products': () => page([product(1)]) })
-    renderApp(<ProductList />, { route: '/?page=2' })
+    renderApp(<ProductList title="Test" />, { route: '/?page=2' })
     await screen.findByText('Product 1')
     expect(calls[0]?.url.searchParams.has('sort')).toBe(false) // server default
-    expect(screen.getByRole('button', { name: 'Latest' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
-    await userEvent.click(screen.getByRole('button', { name: 'Top sales' }))
+    expect(screen.getByRole('radio', { name: 'Newest' })).toBeChecked()
+    await userEvent.click(screen.getByRole('radio', { name: 'Best selling' }))
     await waitFor(() => expect(calls.at(-1)!.url.searchParams.get('sort')).toBe('sold'))
     expect(calls.at(-1)!.url.searchParams.get('page')).toBe('1') // changing the sort goes back to page 1
-    expect(screen.getByRole('button', { name: 'Top sales' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
+    expect(screen.getByRole('radio', { name: 'Best selling' })).toBeChecked()
   })
 
   it('scrolls to the results only when the page changes, not on first load', async () => {
@@ -54,7 +48,7 @@ describe('ProductList', () => {
     mockFetch({
       'GET /api/v1/products': () => page([product(1)], 30), // 3 pages of 12
     })
-    renderApp(<ProductList />)
+    renderApp(<ProductList title="Test" />)
     await screen.findByText('Product 1')
     expect(scrollIntoView).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'Next' }))
@@ -65,7 +59,7 @@ describe('ProductList', () => {
 
   it('shows an empty state', async () => {
     mockFetch({ 'GET /api/v1/products': () => page([]) })
-    renderApp(<ProductList />)
+    renderApp(<ProductList title="Test" />)
     expect(await screen.findByText('No products found.')).toBeInTheDocument()
   })
 
@@ -77,7 +71,7 @@ describe('ProductList', () => {
           ? json({ error: { code: 'internal_error', message: 'boom' } }, 500)
           : page([product(1)]),
     })
-    renderApp(<ProductList />)
+    renderApp(<ProductList title="Test" />)
     expect(await screen.findByRole('alert')).toHaveTextContent(/could not load products/i)
     await userEvent.click(screen.getByRole('button', { name: /try again/i }))
     expect(await screen.findByText('Product 1')).toBeInTheDocument()
@@ -92,7 +86,7 @@ describe('ProductList', () => {
           Number(url.searchParams.get('page')),
         ),
     })
-    renderApp(<ProductList />)
+    renderApp(<ProductList title="Test" />)
     expect(await screen.findByText('Page 1 of 3')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled()
     await userEvent.click(screen.getByRole('button', { name: 'Next' }))

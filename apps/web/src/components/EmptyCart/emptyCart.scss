@@ -3,37 +3,34 @@
 .empty-cart {
   width: 100%;
   max-width: 520px;
-  padding: 40px 24px;
-  background: $surface;
-  border-radius: $radius;
-  box-shadow: $shadow-card;
   text-align: center;
 
   &__header {
-    margin: 0 0 12px;
-    font-size: 20px;
-    font-weight: 500;
+    @include display(44px);
+    margin: 0 0 16px;
+  }
+  p {
+    color: $muted;
   }
   &__break {
-    margin: 28px 0 16px;
-    color: $muted;
+    margin: 32px 0 16px;
     text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-size: 12px;
   }
   &__redirect {
     display: flex;
     justify-content: center;
 
     &__item {
-      min-width: 200px;
-      padding: 12px 20px;
-      border-radius: $radius;
-      background: $primary;
+      min-width: 220px;
+      padding: 16px 24px;
+      background: $ink;
       color: #fff;
       text-decoration: none;
-      text-transform: uppercase;
 
       &:hover {
-        background: $primary-dark;
+        background: #2b2b2b;
       }
     }
   }

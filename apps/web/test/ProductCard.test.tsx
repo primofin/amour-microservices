@@ -14,20 +14,24 @@ describe('ProductCard', () => {
     expect(screen.getByText('€10.00').tagName).toBe('S')
     expect(screen.getByText('-20%')).toBeInTheDocument()
     expect(screen.getByText('4.6')).toBeInTheDocument()
-    expect(screen.getByText('1.2k sold')).toBeInTheDocument()
   })
 
   it('stays clean for legacy products without discount, rating or sales', () => {
     renderApp(<ProductCard product={product(2)} />)
     expect(screen.getByText('€20.00')).toBeInTheDocument()
     expect(screen.queryByText(/%/)).toBeNull()
-    expect(screen.queryByText(/sold/)).toBeNull()
+    expect(screen.queryByText(/Best seller/)).toBeNull()
     expect(document.querySelector('.product__original')).toBeNull()
   })
 
   it('does not show a badge when the "original" price is not higher', () => {
     renderApp(<ProductCard product={product(1, { price: 10, originalPrice: 10 })} />)
     expect(screen.queryByText(/%/)).toBeNull()
+  })
+
+  it('tags big sellers that are not discounted', () => {
+    renderApp(<ProductCard product={product(1, { sold: 5000 })} />)
+    expect(screen.getByText('Best seller')).toBeInTheDocument()
   })
 
   it('links the product photo to its page', () => {

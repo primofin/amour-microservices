@@ -2,52 +2,134 @@
 @use '../../styles/abstracts/mixins' as *;
 
 .listing {
-  margin-top: 12px;
+  margin-top: 40px;
+
+  &--page {
+    margin-top: 48px;
+  }
+  &--section {
+    margin-top: 72px;
+  }
+
+  &__head {
+    margin-bottom: 28px;
+  }
+
+  &__title {
+    @include display(56px);
+
+    @include responsive(phone) {
+      font-size: 40px;
+    }
+  }
+  &--section &__title {
+    font-size: 30px;
+  }
+
+  &__count {
+    margin: 10px 0 0;
+    color: $muted;
+    font-size: 13px;
+  }
+
+  &__text {
+    max-width: 70ch;
+    margin: 18px 0 0;
+    font-size: 15px;
+  }
+
+  &__layout {
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    gap: 40px;
+
+    @include responsive(small-device) {
+      grid-template-columns: 1fr;
+      gap: 0;
+    }
+  }
+
+  &__side {
+    @include responsive(small-device) {
+      display: none;
+      margin-bottom: 20px;
+      padding: 16px;
+      background: $surface-muted;
+
+      &.is-open {
+        display: block;
+      }
+    }
+  }
+
+  &__side-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 20px;
+
+    .link-underline {
+      padding: 0;
+      border: 0;
+      background: none;
+      color: $ink;
+      cursor: pointer;
+    }
+  }
+
+  &__side-title {
+    @include display(26px);
+  }
 
   &__sort {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px;
-    padding: 12px 16px;
-    background: #ededed;
-    border-radius: $radius;
-
-    @include responsive(phone) {
-      gap: 6px;
-      padding: 8px;
-    }
-  }
-
-  &__sort-label {
-    margin-right: 6px;
-    color: $muted;
-
-    @include responsive(phone) {
-      display: none;
-    }
-  }
-
-  &__sort-btn {
-    min-height: 34px;
-    padding: 0 16px;
+    margin: 0;
+    padding: 18px 0 0;
     border: 0;
-    border-radius: $radius;
-    background: $surface;
+    border-top: 1px solid $border;
+
+    legend {
+      padding: 0;
+      font-weight: 500;
+      float: left;
+      width: 100%;
+      margin-bottom: 16px;
+    }
+    legend + * {
+      clear: both;
+    }
+  }
+
+  &__radio {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
     cursor: pointer;
 
-    &:hover {
-      color: $primary;
-    }
+    input {
+      appearance: none;
+      flex: none;
+      width: 22px;
+      height: 22px;
+      margin: 0;
+      border: 1px solid $ink;
+      border-radius: 50%;
+      cursor: pointer;
 
-    &.is-active {
-      background: $primary;
-      color: #fff;
+      &:checked {
+        background: radial-gradient(circle, $ink 0 45%, transparent 50%);
+      }
     }
+  }
 
-    @include responsive(phone) {
-      padding: 0 10px;
-      font-size: 12px;
+  // phones only: opens the side panel
+  &__main &__toggle {
+    display: none;
+    width: 100%;
+    margin-bottom: 16px;
+
+    @include responsive(small-device) {
+      display: inline-flex;
     }
   }
 }
@@ -55,58 +137,41 @@
 .product {
   &__list {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 10px;
-    margin-top: 12px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 40px $tile-gap;
 
     @media (max-width: 75em) {
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-    }
-    @include responsive(small-device) {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-    @media (max-width: 45em) {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
     @include responsive(phone) {
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 6px;
+      gap: 28px $tile-gap;
     }
   }
 
   &__results {
-    margin: 16px 0 0;
-    font-size: 16px;
-    font-weight: 500;
-    color: $muted;
-
-    em,
-    q {
-      color: $primary;
-    }
+    @include display(44px);
   }
 
   &__pager {
     display: flex;
     justify-content: center;
     align-items: center;
-    gap: 16px;
-    margin: 24px 0;
+    gap: 20px;
+    margin: 40px 0 0;
 
     button {
-      min-height: 36px;
-      padding: 0 18px;
-      border: 1px solid $border;
-      border-radius: $radius;
+      min-height: 44px;
+      padding: 0 22px;
+      border: 1px solid $ink;
       background: $surface;
       cursor: pointer;
 
       &:hover:not(:disabled) {
-        border-color: $primary;
-        color: $primary;
+        background: $surface-muted;
       }
       &:disabled {
-        opacity: 0.4;
+        opacity: 0.35;
         cursor: not-allowed;
       }
     }

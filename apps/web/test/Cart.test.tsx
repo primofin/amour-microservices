@@ -46,7 +46,7 @@ describe('Cart page as a guest', () => {
     await userEvent.click(
       screen.getByRole('button', { name: /decrease quantity of product 1/i }),
     )
-    expect(await screen.findByText('Your cart is empty')).toBeInTheDocument()
+    expect(await screen.findByText('Your bag is empty')).toBeInTheDocument()
     expect(useCartStore.getState().items).toEqual([])
   })
 
@@ -70,7 +70,7 @@ describe('Cart page as a guest', () => {
   it('shows the empty cart state', async () => {
     mockFetch({ 'GET /api/v1/auth/me': unauthenticated })
     renderApp(<Cart />, { route: '/checkout/cart' })
-    expect(await screen.findByText('Your cart is empty')).toBeInTheDocument()
+    expect(await screen.findByText('Your bag is empty')).toBeInTheDocument()
     expect(
       within(screen.getByTestId('cart-count').parentElement!).getByTestId('cart-count'),
     ).toHaveTextContent('0')

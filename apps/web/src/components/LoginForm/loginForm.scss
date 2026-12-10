@@ -2,21 +2,20 @@
 @use '../../styles/form' as *;
 
 .social__login__text {
-  margin: 8px 0 14px;
+  margin: 12px 0 14px;
   color: $muted;
   font-size: 13px;
 }
 
 .forgot-password__link {
-  margin-top: 16px;
-  font-size: 13px;
+  margin-top: 20px;
 
   a {
-    color: $primary;
-    text-decoration: none;
+    color: $ink;
+    text-underline-offset: 3px;
 
     &:hover {
-      text-decoration: underline;
+      text-decoration-thickness: 2px;
     }
   }
 }
@@ -25,19 +24,17 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
-  padding: 10px 14px;
-  border: 1px solid $border;
-  border-radius: $radius;
-  text-transform: uppercase;
+  padding: 14px;
+  border: 1px solid $ink;
   text-decoration: none;
   color: inherit;
 
   &:hover {
-    background: $page-bg;
+    background: $surface-muted;
   }
   &__icon {
-    height: 22px;
+    height: 20px;
   }
 }

@@ -1,0 +1,68 @@
+@use '../../styles/abstracts/variables' as *;
+@use '../../styles/abstracts/mixins' as *;
+
+.rail {
+  margin-top: 64px;
+
+  &__head {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    margin-bottom: 18px;
+  }
+
+  &__title {
+    @include display(30px);
+  }
+
+  &__arrows {
+    display: flex;
+    gap: 6px;
+    margin-left: auto;
+
+    button {
+      width: 40px;
+      height: 40px;
+      border: 0;
+      background: none;
+      font-size: 16px;
+      cursor: pointer;
+
+      &:hover {
+        background: $surface-muted;
+      }
+    }
+
+    @include responsive(phone) {
+      display: none;
+    }
+  }
+
+  &__track {
+    display: flex;
+    gap: $tile-gap;
+    margin: 0;
+    padding: 0;
+    overflow-x: auto;
+    list-style: none;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  &__item {
+    flex: 0 0 calc((100% - 4 * #{$tile-gap}) / 5);
+    min-width: 0;
+    scroll-snap-align: start;
+
+    @include responsive(small-device) {
+      flex-basis: calc((100% - 2 * #{$tile-gap}) / 3);
+    }
+    @include responsive(phone) {
+      flex-basis: 46%;
+    }
+  }
+}

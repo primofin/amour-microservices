@@ -1,14 +1,16 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type CSSProperties, type FormEvent } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
+  faBagShopping,
   faBars,
-  faCartShopping,
   faMagnifyingGlass,
   faUser,
+  faXmark,
 } from '@fortawesome/free-solid-svg-icons'
 import { useMe } from '../../hooks/useAuth'
 import { useCartCount } from '../../hooks/useCart'
+import { ANNOUNCEMENT } from '../../lib/config'
 import { useUiStore } from '../../state/uiStore'
 import './header.scss'
 
@@ -33,12 +35,11 @@ function NavList({ onNavigate }: { onNavigate: () => void }) {
           </NavLink>
         </li>
       ))}
-      <li className="nav__item">
-        <Link to="#">About us</Link>
-      </li>
     </ul>
   )
 }
+
+const ANNOUNCE_HEIGHT = 40
 
 const Header = () => {
   const navigate = useNavigate()
@@ -48,6 +49,7 @@ const Header = () => {
   const [searchTerm, setSearchTerm] = useState('')
 
   const username = user?.google?.name ?? user?.username ?? 'account'
+  const accountTo = user ? `/user/${user._id}` : '/auth'
 
   const handleSearch = (e: FormEvent) => {
     e.preventDefault()
@@ -57,63 +59,71 @@ const Header = () => {
   }
 
   return (
-    <header className="header">
-      <div className="container">
-        <div className="header__strip">
-          <nav className="nav" aria-label="Categories">
-            <NavList onNavigate={closeNav} />
-          </nav>
-          <Link to={user ? `/user/${user._id}` : '/auth'} className="tool__account">
-            <FontAwesomeIcon icon={faUser} aria-hidden="true" />
-            <span>{user ? username : 'Log in / Sign up'}</span>
-          </Link>
+    <header
+      className="header"
+      style={
+        { '--announce-h': `${ANNOUNCEMENT ? ANNOUNCE_HEIGHT : 0}px` } as CSSProperties
+      }
+    >
+      {ANNOUNCEMENT && (
+        <div className="announce" style={{ height: ANNOUNCE_HEIGHT }}>
+          <p className="announce__text">{ANNOUNCEMENT}</p>
         </div>
-        <div className="header__main">
-          <div className="header__title">
-            <Link to="/">AMOUR</Link>
-          </div>
+      )}
+      <div className="header__bar container">
+        <button
+          type="button"
+          className="header__menu"
+          onClick={toggleNav}
+          aria-label="Toggle menu"
+          aria-expanded={navOpen}
+        >
+          <FontAwesomeIcon icon={navOpen ? faXmark : faBars} aria-hidden="true" />
+        </button>
+        <nav className="nav nav--desktop" aria-label="Categories">
+          <NavList onNavigate={closeNav} />
+        </nav>
+        <Link to="/" className="header__brand">
+          AMOUR
+        </Link>
+        <div className="header__tools">
           <form className="search" role="search" onSubmit={handleSearch}>
+            <FontAwesomeIcon
+              icon={faMagnifyingGlass}
+              className="search__icon"
+              aria-hidden="true"
+            />
             <input
               className="search__input"
-              type="text"
-              placeholder="Search for products"
+              type="search"
+              placeholder="What are you looking for?"
               name="search"
               aria-label="Search products"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
-            <button className="search__button" type="submit" aria-label="Search">
-              <FontAwesomeIcon icon={faMagnifyingGlass} aria-hidden="true" />
-            </button>
           </form>
-          <div className="tool">
-            <Link to="/checkout/cart" className="tool__cart" aria-label="Cart">
-              <FontAwesomeIcon icon={faCartShopping} aria-hidden="true" />
-              <span className="tool__badge" data-testid="cart-count">
+          <div className="header__icons">
+            <Link
+              to={accountTo}
+              className="header__icon"
+              aria-label={username}
+              title={username}
+            >
+              <FontAwesomeIcon icon={faUser} aria-hidden="true" />
+            </Link>
+            <Link to="/checkout/cart" className="header__icon" aria-label="Bag">
+              <FontAwesomeIcon icon={faBagShopping} aria-hidden="true" />
+              <span className="header__badge" data-testid="cart-count">
                 {cartCount}
               </span>
             </Link>
-            <button
-              className="tool__menu"
-              onClick={toggleNav}
-              aria-label="Toggle menu"
-              aria-expanded={navOpen}
-            >
-              <FontAwesomeIcon icon={faBars} aria-hidden="true" />
-            </button>
           </div>
         </div>
       </div>
       {navOpen && (
         <nav className="nav nav--mobile" aria-label="Menu">
           <NavList onNavigate={closeNav} />
-          <ul className="nav__list">
-            <li className="nav__item">
-              <Link to={user ? `/user/${user._id}` : '/auth'} onClick={closeNav}>
-                {user ? username : 'Log in / Sign up'}
-              </Link>
-            </li>
-          </ul>
         </nav>
       )}
     </header>

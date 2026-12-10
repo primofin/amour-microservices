@@ -38,7 +38,9 @@ export class MongoProductRepository implements ProductRepository {
       priceDesc: { price: -1, _id: -1 },
     } as const
     const find = ProductModel.find(query)
-    if (f.sort && f.sort !== 'newest') {
+    if (f.sort === 'newest') {
+      find.sort({ date: -1, _id: -1 }) // an explicit choice beats relevance, even when searching
+    } else if (f.sort) {
       find.sort(explicit[f.sort])
     } else if (f.q) {
       find

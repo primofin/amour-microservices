@@ -1,13 +1,19 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faCartPlus, faStar, faTruck } from '@fortawesome/free-solid-svg-icons'
+import { faFire, faStar } from '@fortawesome/free-solid-svg-icons'
 import Page from '../../components/Page'
 import { useMe } from '../../hooks/useAuth'
 import { useCartView } from '../../hooks/useCart'
 import { useDeleteProduct, useProduct } from '../../hooks/useProducts'
 import { isStatus } from '../../api/http'
-import { discountPercent, formatPrice, formatSold } from '../../lib/format'
+import {
+  discountPercent,
+  formatPrice,
+  formatSold,
+  productSubtitle,
+  productTag,
+} from '../../lib/format'
 import './product.scss'
 
 export default function Product() {
@@ -19,7 +25,6 @@ export default function Product() {
   const del = useDeleteProduct()
   const [added, setAdded] = useState(false)
   const [confirming, setConfirming] = useState(false)
-  const [imageIndex, setImageIndex] = useState(0)
 
   if (isLoading)
     return (
@@ -40,8 +45,7 @@ export default function Product() {
   }
 
   const off = discountPercent(product.price, product.originalPrice)
-  const image = product.images[imageIndex] ?? product.images[0]
-
+  const tag = productTag(product)
   const handleAdd = () => {
     cart.add(product._id)
     setAdded(true)
@@ -54,131 +58,117 @@ export default function Product() {
 
   return (
     <Page title={`${product.name} | AMOUR`} className="pdp__page">
-      <main className="container">
-        <nav className="pdp__crumbs" aria-label="Breadcrumb">
-          <Link to="/">Home</Link>
-          <span aria-hidden="true">›</span>
-          <Link to={`/${product.category}`}>{product.category}</Link>
-          <span aria-hidden="true">›</span>
-          <span className="pdp__crumb-current">{product.name}</span>
-        </nav>
+      <main className="pdp">
+        <div
+          className={`pdp__gallery${product.images.length % 2 === 1 ? ' pdp__gallery--lead' : ''}`}
+        >
+          {product.images.map((src, i) => (
+            <img
+              key={src}
+              className="pdp__image"
+              src={src}
+              alt={i === 0 ? product.name : ''}
+              loading={i === 0 ? 'eager' : 'lazy'}
+            />
+          ))}
+          {(product.sold ?? 0) > 0 && (
+            <p className="pdp__pill">
+              <FontAwesomeIcon icon={faFire} aria-hidden="true" />{' '}
+              <strong>{formatSold(product.sold!)}</strong> sold
+            </p>
+          )}
+        </div>
 
-        <section className="pdp__card">
-          <div className="pdp__gallery">
-            <img className="pdp__image" src={image} alt={product.name} />
-            {product.images.length > 1 && (
-              <ul className="pdp__thumbs">
-                {product.images.map((src, i) => (
-                  <li key={src}>
-                    <button
-                      type="button"
-                      className={`pdp__thumb${i === imageIndex ? ' is-active' : ''}`}
-                      aria-label={`Show image ${i + 1}`}
-                      aria-current={i === imageIndex}
-                      onClick={() => setImageIndex(i)}
-                    >
-                      <img src={src} alt="" />
-                    </button>
+        <div className="pdp__info">
+          <nav className="pdp__crumbs" aria-label="Breadcrumb">
+            <Link to="/">Home</Link>
+            <span aria-hidden="true">/</span>
+            <Link to={`/${product.category}`}>{product.category}</Link>
+          </nav>
+          {tag && (
+            <span className={`tag${tag.dark ? ' tag--dark' : ''}`}>{tag.label}</span>
+          )}
+          <h1 className="pdp__name">{product.name}</h1>
+          <p className="pdp__sub">{productSubtitle(product)}</p>
+
+          <p className="pdp__prices">
+            <span className="pdp__price">{formatPrice(product.price)}</span>
+            {off !== null && product.originalPrice !== undefined && (
+              <s className="pdp__original">{formatPrice(product.originalPrice)}</s>
+            )}
+          </p>
+          {product.rating !== undefined && product.rating > 0 && (
+            <p className="pdp__rating">
+              <FontAwesomeIcon icon={faStar} aria-hidden="true" />{' '}
+              <strong>{product.rating.toFixed(1)}</strong>
+              <span className="visually-hidden"> out of 5</span>
+            </p>
+          )}
+
+          {product.description && <p className="pdp__desc">{product.description}</p>}
+
+          <div className="pdp__block">
+            <p className="pdp__label">Size</p>
+            <ul className="pdp__sizes">
+              <li className="pdp__size is-selected">{product.size}</li>
+            </ul>
+          </div>
+
+          {product.variants && product.variants.length > 0 && (
+            <div className="pdp__block">
+              <p className="pdp__label">Details</p>
+              <ul className="pdp__chips">
+                {product.variants.map((variant) => (
+                  <li key={variant} className="pdp__chip">
+                    #{variant}
                   </li>
                 ))}
               </ul>
-            )}
+            </div>
+          )}
+
+          <div className="pdp__actions">
+            <button
+              type="button"
+              onClick={handleAdd}
+              className="btn btn--primary pdp__add"
+            >
+              {added ? 'Added ✓' : 'Add to bag'}
+            </button>
+            <button type="button" onClick={handleBuyNow} className="btn">
+              Buy now
+            </button>
           </div>
 
-          <div className="pdp__info">
-            <h2 className="pdp__name">{product.name}</h2>
+          <details className="pdp__more">
+            <summary>Delivery</summary>
+            <p>Free delivery to store on every order.</p>
+          </details>
 
-            <div className="pdp__stats">
-              {product.rating !== undefined && product.rating > 0 && (
-                <span className="pdp__stat">
-                  <strong className="pdp__rating">
-                    {product.rating.toFixed(1)}{' '}
-                    <FontAwesomeIcon icon={faStar} aria-hidden="true" />
-                  </strong>
-                  <span className="visually-hidden">out of 5</span>
-                </span>
+          {user?.isAdmin && (
+            <div className="pdp__admin">
+              <Link to={`/products/update/${product._id}`} className="btn">
+                Update the product info
+              </Link>
+              {confirming ? (
+                <button
+                  className="btn btn--primary"
+                  disabled={del.isPending}
+                  onClick={() =>
+                    del.mutate(product._id, { onSuccess: () => navigate('/') })
+                  }
+                >
+                  Confirm: delete permanently
+                </button>
+              ) : (
+                <button className="btn" onClick={() => setConfirming(true)}>
+                  Delete this product
+                </button>
               )}
-              {(product.sold ?? 0) > 0 && (
-                <span className="pdp__stat">
-                  <strong>{formatSold(product.sold!)}</strong> sold
-                </span>
-              )}
+              {del.isError && <p role="alert">Could not delete the product.</p>}
             </div>
-
-            <div className="pdp__price-panel">
-              <span className="pdp__price">{formatPrice(product.price)}</span>
-              {off !== null && product.originalPrice !== undefined && (
-                <>
-                  <s className="pdp__original">{formatPrice(product.originalPrice)}</s>
-                  <span className="pdp__off">{off}% off</span>
-                </>
-              )}
-            </div>
-
-            <dl className="pdp__facts">
-              <dt>Size</dt>
-              <dd>{product.size}</dd>
-              {product.variants && product.variants.length > 0 && (
-                <>
-                  <dt>Variants</dt>
-                  <dd className="pdp__chips">
-                    {product.variants.map((variant) => (
-                      <span key={variant} className="pdp__chip">
-                        #{variant}
-                      </span>
-                    ))}
-                  </dd>
-                </>
-              )}
-              <dt>Shipping</dt>
-              <dd>
-                <FontAwesomeIcon icon={faTruck} aria-hidden="true" /> Free delivery to
-                store
-              </dd>
-            </dl>
-
-            <div className="pdp__actions">
-              <button type="button" onClick={handleAdd} className="btn pdp__add-btn">
-                <FontAwesomeIcon icon={faCartPlus} aria-hidden="true" />
-                {added ? 'Added ✓' : 'Add to cart'}
-              </button>
-              <button type="button" onClick={handleBuyNow} className="btn btn--primary">
-                Buy now
-              </button>
-            </div>
-
-            {user?.isAdmin && (
-              <div className="pdp__admin">
-                <Link to={`/products/update/${product._id}`} className="btn">
-                  Update the product info
-                </Link>
-                {confirming ? (
-                  <button
-                    className="btn btn--primary"
-                    disabled={del.isPending}
-                    onClick={() =>
-                      del.mutate(product._id, { onSuccess: () => navigate('/') })
-                    }
-                  >
-                    Confirm: delete permanently
-                  </button>
-                ) : (
-                  <button className="btn" onClick={() => setConfirming(true)}>
-                    Delete this product
-                  </button>
-                )}
-                {del.isError && <p role="alert">Could not delete the product.</p>}
-              </div>
-            )}
-          </div>
-        </section>
-
-        {product.description && (
-          <section className="pdp__card pdp__description">
-            <h3 className="pdp__section-title">Product description</h3>
-            <p>{product.description}</p>
-          </section>
-        )}
+          )}
+        </div>
       </main>
     </Page>
   )

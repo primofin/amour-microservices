@@ -5,10 +5,9 @@ import './footer.scss'
 const Footer = () => (
   <footer className="footer">
     <div className="container footer__inner">
-      <p className="footer__intro">FINLAND</p>
-      <p className="footer__intro">
-        © {new Date().getFullYear()} <strong>AMOUR</strong>{' '}
-        <small>All rights reserved</small>
+      <p className="footer__brand">AMOUR</p>
+      <p className="footer__legal">
+        FINLAND · © {new Date().getFullYear()} AMOUR <small>All rights reserved</small>
       </p>
       <ul className="footer__menu">
         <li>
