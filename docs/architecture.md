@@ -11,6 +11,7 @@ flowchart LR
   end
 
   Traefik -->|"/"| Web["web<br/>nginx (prod) / Vite (dev)"]
+  Traefik -->|"/api/docs"| Docs["api-docs<br/>Swagger UI + openapi.json"]
   Traefik -->|"/api/v1/auth, /api/v1/users"| User["user-service"]
   Traefik -->|"/api/v1/products"| Product["product-service<br/>(scalable ×N)"]
   Traefik -->|"/api/v1/cart"| Cart["cart-service"]
@@ -108,3 +109,7 @@ Production: `docker compose -f docker-compose.yml pull && docker compose -f dock
 - Refresh tokens / revocation list (ban takes effect immediately).
 - Kubernetes manifests; a data-migration script from the old Heroku MongoDB (only the restore steps are documented in `docs/migration.md`).
 - Optimistic locking on carts; Traefik TLS + Let's Encrypt; contract tests between cart-service and product-service.
+
+## API documentation
+
+`/api/docs` serves Swagger UI from a small non-root nginx container (`infra/api-docs`, assets from `swagger-ui-dist`, no CDN). The OpenAPI 3.1 spec has one source of truth, `packages/common/src/openapi.ts`: request bodies are generated from the same Zod schemas the services validate with, paths and responses are written by hand. Three guards keep it honest: the spec must pass a real OpenAPI validator, `infra/api-docs/openapi.json` must equal the generated spec (run `npm run docs:openapi` after changing it), and each service has a test comparing the spec's operations with its actual Express routes. Because the docs are served from the gateway's origin, "Try it out" shares the browser session: log in with `POST /auth/login` and the protected endpoints work.

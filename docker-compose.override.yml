@@ -105,6 +105,11 @@ services:
       - ./packages/common/src:/app/packages/common/src
       - ./services/cart-service/src:/app/services/cart-service/src
 
+  # Edit the spec (npm run docs:openapi) and just refresh the page, no image rebuild needed
+  api-docs:
+    volumes:
+      - ./infra/api-docs/openapi.json:/usr/share/nginx/html/api/docs/openapi.json:ro
+
   # One-shot: docker compose run --rm seed   (admin + sample products; idempotent)
   seed:
     <<: *dev

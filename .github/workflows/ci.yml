@@ -123,6 +123,7 @@ jobs:
               args: SERVICE=notification-service,
             }
           - { name: web, file: apps/web/Dockerfile, args: '' }
+          - { name: api-docs, file: infra/api-docs/Dockerfile, args: '' }
     steps:
       - uses: actions/checkout@v5
       - uses: docker/setup-buildx-action@v3

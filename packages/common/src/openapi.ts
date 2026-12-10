@@ -1,0 +1,757 @@
+import type { Router } from 'express'
+import { z } from 'zod'
+import {
+  PRODUCT_SORTS,
+  addCartItemSchema,
+  changePasswordSchema,
+  forgotPasswordSchema,
+  loginSchema,
+  mergeCartSchema,
+  objectId,
+  productInputSchema,
+  productPatchSchema,
+  registerSchema,
+  resetPasswordSchema,
+  setCartItemSchema,
+  updateProfileSchema,
+} from './schemas.js'
+
+/**
+ * OpenAPI 3.1 description of the public gateway API (what Traefik routes under /api/v1).
+ *
+ * Request bodies are generated from the same Zod schemas the services validate with, so they cannot
+ * drift. Paths, responses and examples are written by hand here, and the tests in each service compare
+ * this file's operations with that service's real Express routes. `npm run docs:openapi` writes the JSON
+ * served by the api-docs container (infra/api-docs/openapi.json).
+ */
+type Json = Record<string, unknown>
+
+const fromZod = (schema: z.ZodType): Json => {
+  const json = z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' }) as Json
+  delete json.$schema
+  // z.email() sits behind a pipe, which the converter reports as a plain string
+  const props = json.properties as Record<string, Json> | undefined
+  if (props?.email) props.email = { ...props.email, format: 'email' }
+  return json
+}
+
+const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` })
+const response = (name: string) => ({ $ref: `#/components/responses/${name}` })
+const jsonContent = (schema: Json, example?: unknown) => ({
+  'application/json': { schema, ...(example === undefined ? {} : { example }) },
+})
+const body = (schemaName: string, example?: unknown) => ({
+  required: true,
+  content: jsonContent(ref(schemaName), example),
+})
+const okJson = (description: string, schema: Json, headers?: Json) => ({
+  description,
+  ...(headers ? { headers } : {}),
+  content: jsonContent(schema),
+})
+
+const ERRORS: Record<number, string> = {
+  400: 'ValidationError',
+  401: 'Unauthorized',
+  403: 'Forbidden',
+  404: 'NotFound',
+  409: 'Conflict',
+  429: 'TooManyRequests',
+  501: 'NotConfigured',
+  502: 'BadGateway',
+}
+const errors = (...codes: number[]) =>
+  Object.fromEntries(codes.map((c) => [String(c), response(ERRORS[c]!)]))
+
+const SESSION_AUTH = [{ cookieAuth: [] }, { bearerAuth: [] }]
+const setCookie = {
+  'Set-Cookie': {
+    description: 'access_token: httpOnly, SameSite=Lax, 1 hour.',
+    schema: { type: 'string' },
+  },
+}
+
+const pathId = (name: string, description: string) => ({
+  name,
+  in: 'path',
+  required: true,
+  description,
+  schema: ref('ObjectId'),
+})
+
+interface Operation extends Json {
+  tags: string[]
+  operationId: string
+  summary: string
+}
+const op = (o: Operation): Operation => o
+
+const exampleProduct = {
+  name: 'Linen summer dress',
+  price: 59.9,
+  originalPrice: 79.9,
+  rating: 4.8,
+  sold: 1240,
+  images: ['https://picsum.photos/seed/dress/800/800'],
+  description: 'Light linen dress for warm days.',
+  category: 'women',
+  variants: ['summer', 'linen'],
+  size: 'M',
+}
+
+const paths: Record<string, Record<string, Operation>> = {
+  // ------------------------------------------------------------------ auth
+  '/auth/register': {
+    post: op({
+      tags: ['Auth'],
+      operationId: 'registerUser',
+      summary: 'Create an account and sign in',
+      description:
+        'Creates a user and sets the `access_token` cookie. Unknown fields such as `isAdmin` are ignored: admins come only from the server configuration.',
+      'x-service': 'user-service',
+      requestBody: body('RegisterRequest', {
+        username: 'jane_doe',
+        email: 'jane@example.com',
+        password: 'a-long-password',
+      }),
+      responses: {
+        '201': okJson(
+          'Account created, session cookie set.',
+          {
+            type: 'object',
+            required: ['user'],
+            properties: { user: ref('User') },
+          },
+          setCookie,
+        ),
+        ...errors(400, 409, 429),
+      },
+    }),
+  },
+  '/auth/login': {
+    post: op({
+      tags: ['Auth'],
+      operationId: 'loginUser',
+      summary: 'Sign in with username or email',
+      description:
+        'Any bad credential combination returns the same `401`, so accounts cannot be enumerated. Banned users get `403`. After a successful call, **Try it out** works for protected endpoints because the browser keeps the cookie.',
+      'x-service': 'user-service',
+      requestBody: body('LoginRequest', {
+        identifier: 'jane@example.com',
+        password: 'a-long-password',
+      }),
+      responses: {
+        '200': okJson(
+          'Signed in, session cookie set.',
+          { type: 'object', required: ['user'], properties: { user: ref('User') } },
+          setCookie,
+        ),
+        ...errors(400, 401, 403, 429),
+      },
+    }),
+  },
+  '/auth/logout': {
+    post: op({
+      tags: ['Auth'],
+      operationId: 'logoutUser',
+      summary: 'Sign out (clears the cookie)',
+      'x-service': 'user-service',
+      responses: { '204': { description: 'Cookie cleared.' } },
+    }),
+  },
+  '/auth/me': {
+    get: op({
+      tags: ['Auth'],
+      operationId: 'getCurrentUser',
+      summary: 'The signed-in user',
+      'x-service': 'user-service',
+      security: SESSION_AUTH,
+      responses: {
+        '200': okJson('The current user.', {
+          type: 'object',
+          required: ['user'],
+          properties: { user: ref('User') },
+        }),
+        ...errors(401),
+      },
+    }),
+  },
+  '/auth/forgot-password': {
+    post: op({
+      tags: ['Auth'],
+      operationId: 'forgotPassword',
+      summary: 'Email a password-reset link',
+      description:
+        'Always answers `200` with the same message, whether or not the address belongs to an account. In development the email lands in Mailpit (http://localhost:8025).',
+      'x-service': 'user-service',
+      requestBody: body('ForgotPasswordRequest', { email: 'jane@example.com' }),
+      responses: {
+        '200': okJson('Generic confirmation.', ref('Message')),
+        ...errors(400, 429),
+      },
+    }),
+  },
+  '/auth/reset-password/{token}': {
+    post: op({
+      tags: ['Auth'],
+      operationId: 'resetPassword',
+      summary: 'Set a new password with the emailed token',
+      description:
+        'The token is valid for 15 minutes and works once: it is signed with the current password hash, so it stops working after the password changes.',
+      'x-service': 'user-service',
+      parameters: [
+        {
+          name: 'token',
+          in: 'path',
+          required: true,
+          description: 'Token from the reset email link.',
+          schema: { type: 'string' },
+        },
+      ],
+      requestBody: body('ResetPasswordRequest'),
+      responses: {
+        '200': okJson('Password updated.', ref('Message')),
+        '400': response('ValidationError'),
+        ...errors(429),
+      },
+    }),
+  },
+  '/auth/google': {
+    get: op({
+      tags: ['Auth'],
+      operationId: 'startGoogleSignIn',
+      summary: 'Start Google sign-in (OAuth redirect)',
+      description:
+        'Redirects the browser to Google. Open it in a browser tab: Swagger UI cannot follow the redirect.',
+      'x-service': 'user-service',
+      responses: {
+        '302': { description: 'Redirect to Google.' },
+        ...errors(429, 501),
+      },
+    }),
+  },
+  '/auth/google/redirect': {
+    get: op({
+      tags: ['Auth'],
+      operationId: 'finishGoogleSignIn',
+      summary: 'Google OAuth callback',
+      description:
+        'Called by Google. Verifies the `state` cookie, signs the user in and redirects to the app. Admin rights are granted only for addresses listed in `ADMIN_EMAILS` that Google reports as verified.',
+      'x-service': 'user-service',
+      parameters: [
+        { name: 'code', in: 'query', schema: { type: 'string' } },
+        { name: 'state', in: 'query', schema: { type: 'string' } },
+      ],
+      responses: {
+        '302': { description: 'Signed in, redirect to the app.' },
+        '400': response('ValidationError'),
+        ...errors(501, 502),
+      },
+    }),
+  },
+
+  // ----------------------------------------------------------------- users
+  '/users/{id}': {
+    get: op({
+      tags: ['Users'],
+      operationId: 'getUser',
+      summary: 'Get a user (yourself, or any user as admin)',
+      'x-service': 'user-service',
+      security: SESSION_AUTH,
+      parameters: [pathId('id', 'User id')],
+      responses: {
+        '200': okJson('The user.', {
+          type: 'object',
+          required: ['user'],
+          properties: { user: ref('User') },
+        }),
+        ...errors(400, 401, 403, 404),
+      },
+    }),
+    patch: op({
+      tags: ['Users'],
+      operationId: 'updateUser',
+      summary: 'Update profile (email, first and last name)',
+      description: 'Roles, password and Google fields cannot be changed here.',
+      'x-service': 'user-service',
+      security: SESSION_AUTH,
+      parameters: [pathId('id', 'User id')],
+      requestBody: body('UpdateProfileRequest', { firstName: 'Jane' }),
+      responses: {
+        '200': okJson('The updated user.', {
+          type: 'object',
+          required: ['user'],
+          properties: { user: ref('User') },
+        }),
+        ...errors(400, 401, 403, 404, 409),
+      },
+    }),
+    delete: op({
+      tags: ['Users'],
+      operationId: 'deleteUser',
+      summary: 'Delete a user (yourself, or any user as admin)',
+      'x-service': 'user-service',
+      security: SESSION_AUTH,
+      parameters: [pathId('id', 'User id')],
+      responses: { '204': { description: 'Deleted.' }, ...errors(400, 401, 403, 404) },
+    }),
+  },
+  '/users/{id}/password': {
+    patch: op({
+      tags: ['Users'],
+      operationId: 'changePassword',
+      summary: 'Change your password',
+      description:
+        'Requires the old password, so only the account owner can do it (not admins).',
+      'x-service': 'user-service',
+      security: SESSION_AUTH,
+      parameters: [pathId('id', 'Your own user id')],
+      requestBody: body('ChangePasswordRequest'),
+      responses: {
+        '204': { description: 'Password changed.' },
+        ...errors(400, 401, 403),
+      },
+    }),
+  },
+
+  // -------------------------------------------------------------- products
+  '/products': {
+    get: op({
+      tags: ['Products'],
+      operationId: 'listProducts',
+      summary: 'List and search products',
+      description:
+        'Newest first by default, relevance when `q` is set. An explicit `sort` overrides relevance. `price` is the selling price; `originalPrice` exists only on discounted products.',
+      'x-service': 'product-service',
+      parameters: [
+        { name: 'category', in: 'query', schema: { type: 'string' }, example: 'women' },
+        {
+          name: 'q',
+          in: 'query',
+          description: 'Full-text search on name and description (stemmed).',
+          schema: { type: 'string', maxLength: 100 },
+          example: 'denim',
+        },
+        { name: 'variant', in: 'query', schema: { type: 'string' }, example: 'summer' },
+        {
+          name: 'ids',
+          in: 'query',
+          description:
+            'Comma-separated product ids (max 100). Used to hydrate the guest cart.',
+          schema: { type: 'string' },
+        },
+        {
+          name: 'sort',
+          in: 'query',
+          schema: { type: 'string', enum: [...PRODUCT_SORTS] },
+        },
+        {
+          name: 'page',
+          in: 'query',
+          schema: { type: 'integer', minimum: 1, default: 1 },
+        },
+        {
+          name: 'limit',
+          in: 'query',
+          schema: { type: 'integer', minimum: 1, maximum: 100, default: 20 },
+        },
+      ],
+      responses: {
+        '200': okJson('A page of products.', ref('ProductPage')),
+        ...errors(400),
+      },
+    }),
+    post: op({
+      tags: ['Products'],
+      operationId: 'createProduct',
+      summary: 'Create a product (admin)',
+      description: '`originalPrice`, when given, must be greater than `price`.',
+      'x-service': 'product-service',
+      security: SESSION_AUTH,
+      requestBody: body('ProductInput', exampleProduct),
+      responses: { '201': okJson('Created.', ref('Product')), ...errors(400, 401, 403) },
+    }),
+  },
+  '/products/{id}': {
+    get: op({
+      tags: ['Products'],
+      operationId: 'getProduct',
+      summary: 'Get one product',
+      'x-service': 'product-service',
+      parameters: [pathId('id', 'Product id')],
+      responses: { '200': okJson('The product.', ref('Product')), ...errors(400, 404) },
+    }),
+    patch: op({
+      tags: ['Products'],
+      operationId: 'updateProduct',
+      summary: 'Update a product (admin)',
+      description:
+        'Send any subset of fields (`price: 0` is valid). `originalPrice: null` removes the discount. The discount rule is also checked against the stored price when only one side changes.',
+      'x-service': 'product-service',
+      security: SESSION_AUTH,
+      parameters: [pathId('id', 'Product id')],
+      requestBody: body('ProductPatch', { price: 49.9 }),
+      responses: {
+        '200': okJson('Updated.', ref('Product')),
+        ...errors(400, 401, 403, 404),
+      },
+    }),
+    delete: op({
+      tags: ['Products'],
+      operationId: 'deleteProduct',
+      summary: 'Delete a product (admin)',
+      description: 'Carts drop the product the next time they are read.',
+      'x-service': 'product-service',
+      security: SESSION_AUTH,
+      parameters: [pathId('id', 'Product id')],
+      responses: { '204': { description: 'Deleted.' }, ...errors(400, 401, 403, 404) },
+    }),
+  },
+
+  // ------------------------------------------------------------------ cart
+  '/cart': {
+    get: op({
+      tags: ['Cart'],
+      operationId: 'getCart',
+      summary: 'Your cart, with current product data and totals',
+      description:
+        'Lines are populated from product-service (current prices). Products deleted since they were added are pruned. The user always comes from the JWT.',
+      'x-service': 'cart-service',
+      security: SESSION_AUTH,
+      responses: { '200': okJson('The cart.', ref('Cart')), ...errors(401, 502) },
+    }),
+    delete: op({
+      tags: ['Cart'],
+      operationId: 'clearCart',
+      summary: 'Empty your cart',
+      'x-service': 'cart-service',
+      security: SESSION_AUTH,
+      responses: { '204': { description: 'Cart emptied.' }, ...errors(401) },
+    }),
+  },
+  '/cart/items': {
+    post: op({
+      tags: ['Cart'],
+      operationId: 'addCartItem',
+      summary: 'Add a product (adds to the existing quantity)',
+      'x-service': 'cart-service',
+      security: SESSION_AUTH,
+      requestBody: body('AddCartItemRequest', {
+        productId: '000000000000000000000001',
+        quantity: 1,
+      }),
+      responses: {
+        '201': okJson('The updated cart.', ref('Cart')),
+        ...errors(400, 401, 404, 502),
+      },
+    }),
+  },
+  '/cart/items/{productId}': {
+    patch: op({
+      tags: ['Cart'],
+      operationId: 'setCartItemQuantity',
+      summary: 'Set a line quantity (0 removes it)',
+      'x-service': 'cart-service',
+      security: SESSION_AUTH,
+      parameters: [pathId('productId', 'Product id')],
+      requestBody: body('SetCartItemRequest', { quantity: 2 }),
+      responses: {
+        '200': okJson('The updated cart.', ref('Cart')),
+        ...errors(400, 401, 502),
+      },
+    }),
+    delete: op({
+      tags: ['Cart'],
+      operationId: 'removeCartItem',
+      summary: 'Remove a line',
+      'x-service': 'cart-service',
+      security: SESSION_AUTH,
+      parameters: [pathId('productId', 'Product id')],
+      responses: {
+        '200': okJson('The updated cart.', ref('Cart')),
+        ...errors(400, 401, 502),
+      },
+    }),
+  },
+  '/cart/merge': {
+    post: op({
+      tags: ['Cart'],
+      operationId: 'mergeCart',
+      summary: 'Merge a guest cart into your cart',
+      description:
+        'Quantities are summed with the server cart (capped at 99). Unknown products are ignored. The web app calls this right after sign-in.',
+      'x-service': 'cart-service',
+      security: SESSION_AUTH,
+      requestBody: body('MergeCartRequest', {
+        items: [{ productId: '000000000000000000000001', quantity: 2 }],
+      }),
+      responses: {
+        '200': okJson('The merged cart.', ref('Cart')),
+        ...errors(400, 401, 502),
+      },
+    }),
+  },
+}
+
+const errorBody = (extra: Json = {}) => ({
+  type: 'object',
+  required: ['error'],
+  properties: {
+    error: {
+      type: 'object',
+      required: ['code', 'message'],
+      properties: {
+        code: { type: 'string', example: 'validation_error' },
+        message: { type: 'string' },
+        ...extra,
+      },
+    },
+  },
+})
+const errorResponse = (description: string, code: string, message: string) => ({
+  description,
+  content: jsonContent(ref('Error'), { error: { code, message } }),
+})
+
+export function buildOpenApiSpec(): Json {
+  return {
+    openapi: '3.1.0',
+    info: {
+      title: 'AMOUR API',
+      version: '1.0.0',
+      description: [
+        'Public HTTP API of the AMOUR platform, as routed by the Traefik gateway under `/api/v1`.',
+        '',
+        '**Trying it out**: call `POST /auth/login` (or register) first. The server sets an httpOnly `access_token` cookie that this page sends automatically, so the protected endpoints then work. You can also paste a JWT into **Authorize** (Bearer). Admin endpoints need an admin account (see `ADMIN_SEED_*` in `.env`).',
+        '',
+        '**Errors** share one envelope: `{ "error": { "code", "message", "details?" } }`. Validation failures are `400 validation_error` with `details: [{ path, message }]`.',
+        '',
+        '**Rate limiting**: the credential endpoints (login, register, forgot/reset password, Google) are limited per client IP by the gateway (60/min, burst 20) and answer `429` beyond that.',
+        '',
+        '**Tracing**: send `x-request-id` to correlate logs across services; every response echoes it.',
+        '',
+        'The services that own each endpoint are shown as `x-service`. Request schemas are generated from the validation schemas the services use.',
+      ].join('\n'),
+    },
+    servers: [{ url: '/api/v1', description: 'Gateway (same origin as this page)' }],
+    tags: [
+      {
+        name: 'Auth',
+        description: 'Sessions, password reset, Google sign-in (user-service)',
+      },
+      { name: 'Users', description: 'Profile management (user-service)' },
+      {
+        name: 'Products',
+        description: 'Catalogue, search and admin management (product-service)',
+      },
+      { name: 'Cart', description: 'Per-user cart (cart-service)' },
+    ],
+    paths,
+    components: {
+      securitySchemes: {
+        cookieAuth: {
+          type: 'apiKey',
+          in: 'cookie',
+          name: 'access_token',
+          description:
+            'Set by login/register; sent automatically by the browser. (Swagger UI cannot set cookies itself: log in with the endpoint above.)',
+        },
+        bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+      },
+      responses: {
+        ValidationError: {
+          description: 'Invalid request.',
+          content: jsonContent(ref('ValidationError'), {
+            error: {
+              code: 'validation_error',
+              message: 'Invalid request',
+              details: [
+                { path: 'price', message: 'Too small: expected number to be >=0' },
+              ],
+            },
+          }),
+        },
+        Unauthorized: errorResponse(
+          'Missing, invalid or expired session.',
+          'unauthorized',
+          'Authentication required',
+        ),
+        Forbidden: errorResponse(
+          'Not allowed for this account.',
+          'forbidden',
+          'Forbidden',
+        ),
+        NotFound: errorResponse('Resource not found.', 'not_found', 'Not found'),
+        Conflict: errorResponse(
+          'Already exists (for example email or username).',
+          'conflict',
+          'Conflict',
+        ),
+        TooManyRequests: {
+          description: 'Rate limited by the gateway (plain text body).',
+          content: {
+            'text/plain': { schema: { type: 'string', example: 'Too Many Requests' } },
+          },
+        },
+        NotConfigured: errorResponse(
+          'Feature not configured on this server.',
+          'not_configured',
+          'Google sign-in is not configured',
+        ),
+        BadGateway: errorResponse(
+          'A service this request depends on is unavailable.',
+          'upstream_error',
+          'product-service unavailable',
+        ),
+      },
+      schemas: {
+        ObjectId: fromZod(objectId),
+        Message: {
+          type: 'object',
+          required: ['message'],
+          properties: { message: { type: 'string' } },
+        },
+        Error: errorBody({ details: {} }),
+        ValidationError: errorBody({
+          details: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: { path: { type: 'string' }, message: { type: 'string' } },
+            },
+          },
+        }),
+        User: {
+          type: 'object',
+          required: ['_id', 'email', 'isAdmin', 'isBan', 'date'],
+          description: 'Never includes the password hash.',
+          properties: {
+            _id: ref('ObjectId'),
+            username: { type: 'string' },
+            firstName: { type: 'string' },
+            lastName: { type: 'string' },
+            email: { type: 'string', format: 'email' },
+            avatar: { type: 'string' },
+            google: { type: 'object', properties: { name: { type: 'string' } } },
+            isAdmin: { type: 'boolean' },
+            isBan: { type: 'boolean' },
+            date: { type: 'string', format: 'date-time' },
+          },
+        },
+        Product: {
+          type: 'object',
+          required: [
+            '_id',
+            'name',
+            'price',
+            'sold',
+            'images',
+            'category',
+            'size',
+            'date',
+          ],
+          properties: {
+            _id: ref('ObjectId'),
+            name: { type: 'string' },
+            price: { type: 'number', description: 'Selling price (carts use this).' },
+            originalPrice: {
+              type: 'number',
+              description:
+                'Price before discount. Only present when discounted; display only.',
+            },
+            rating: { type: 'number', minimum: 0, maximum: 5 },
+            sold: { type: 'integer', minimum: 0 },
+            images: { type: 'array', items: { type: 'string' } },
+            description: { type: 'string' },
+            category: { type: 'string' },
+            variants: { type: 'array', items: { type: 'string' } },
+            size: { oneOf: [{ type: 'string' }, { type: 'number' }] },
+            date: { type: 'string', format: 'date-time' },
+          },
+        },
+        ProductPage: {
+          type: 'object',
+          required: ['items', 'total', 'page', 'limit'],
+          properties: {
+            items: { type: 'array', items: ref('Product') },
+            total: { type: 'integer' },
+            page: { type: 'integer' },
+            limit: { type: 'integer' },
+          },
+        },
+        CartLine: {
+          type: 'object',
+          required: ['product', 'quantity'],
+          properties: {
+            product: ref('Product'),
+            quantity: { type: 'integer', minimum: 1 },
+          },
+        },
+        Cart: {
+          type: 'object',
+          required: ['items', 'totalQuantity', 'subtotal'],
+          properties: {
+            items: { type: 'array', items: ref('CartLine') },
+            totalQuantity: { type: 'integer' },
+            subtotal: {
+              type: 'number',
+              description: 'Sum of price × quantity, before VAT.',
+            },
+          },
+        },
+        // generated from the validation schemas the services use
+        RegisterRequest: fromZod(registerSchema),
+        LoginRequest: fromZod(loginSchema),
+        UpdateProfileRequest: fromZod(updateProfileSchema),
+        ChangePasswordRequest: fromZod(changePasswordSchema),
+        ForgotPasswordRequest: fromZod(forgotPasswordSchema),
+        ResetPasswordRequest: fromZod(resetPasswordSchema),
+        ProductInput: fromZod(productInputSchema),
+        ProductPatch: fromZod(productPatchSchema),
+        AddCartItemRequest: fromZod(addCartItemSchema),
+        SetCartItemRequest: fromZod(setCartItemSchema),
+        MergeCartRequest: fromZod(mergeCartSchema),
+      },
+    },
+  }
+}
+
+export const openApiSpec = buildOpenApiSpec()
+
+const METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const
+
+/** "GET /products/{id}" for every operation in the spec, optionally limited to one path prefix. */
+export function specOperations(spec: Json = openApiSpec, prefix = ''): string[] {
+  const out: string[] = []
+  for (const [path, item] of Object.entries(spec.paths as Record<string, Json>)) {
+    if (prefix && path !== prefix && !path.startsWith(`${prefix}/`)) continue
+    for (const m of METHODS) if (item[m]) out.push(`${m.toUpperCase()} ${path}`)
+  }
+  return out.sort()
+}
+
+interface Layer {
+  route?: { path: string; methods: Record<string, boolean> }
+  handle?: { stack?: Layer[] }
+}
+
+/**
+ * The operations an Express router really serves, in the spec's notation. `prefix` is where the router
+ * is mounted (`app.use('/api/v1/products', router)` -> '/products', since the spec's server is /api/v1).
+ */
+export function routerOperations(router: Router, prefix: string): string[] {
+  const out: string[] = []
+  const walk = (layers: Layer[]) => {
+    for (const layer of layers) {
+      if (layer.route) {
+        const path =
+          layer.route.path === '/' ? '' : layer.route.path.replace(/:(\w+)/g, '{$1}')
+        for (const m of METHODS) {
+          if (layer.route.methods[m]) out.push(`${m.toUpperCase()} ${prefix}${path}`)
+        }
+      } else if (layer.handle?.stack) walk(layer.handle.stack)
+    }
+  }
+  walk((router as unknown as { stack: Layer[] }).stack)
+  return out.sort()
+}

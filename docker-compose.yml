@@ -166,6 +166,21 @@ services:
       - traefik.http.routers.web.entrypoints=web
       - traefik.http.services.web.loadbalancer.server.port=8080
 
+  # Swagger UI at /api/docs (spec generated from the Zod schemas: npm run docs:openapi)
+  api-docs:
+    restart: unless-stopped
+    image: ${REGISTRY:-ghcr.io/local}/amour-api-docs:${IMAGE_TAG:-latest}
+    build:
+      context: .
+      dockerfile: infra/api-docs/Dockerfile
+    networks: [internal]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.api-docs.rule=PathPrefix(`/api/docs`)
+      - traefik.http.routers.api-docs.priority=50
+      - traefik.http.routers.api-docs.entrypoints=web
+      - traefik.http.services.api-docs.loadbalancer.server.port=8080
+
 networks:
   internal:
     name: amour_internal

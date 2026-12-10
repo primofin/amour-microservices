@@ -6,7 +6,7 @@ Containerised microservices monorepo (npm workspaces, Node 24 LTS, TypeScript st
 apps/web                   React client
 services/*                 user, product, cart, notification services (each has a README and .env.example)
 packages/common            shared auth, errors, logger, env helper, zod schemas
-infra/                     mongo init, nginx, elk (filebeat)
+infra/                     mongo init, nginx, api-docs (Swagger UI + openapi.json), elk (filebeat)
 docs/                      architecture.md (diagrams), api.md, migration.md (legacy → new map + restore steps)
 ```
 
@@ -19,7 +19,7 @@ docker compose up -d --build           # everything, with hot reload
 docker compose run --rm seed           # admin + sample products
 ```
 
-App: http://localhost:8080 · Mailpit (dev email): http://localhost:8025 · Traefik dashboard: http://localhost:8081
+App: http://localhost:8080 · **API docs (Swagger UI): http://localhost:8080/api/docs** · Mailpit (dev email): http://localhost:8025 · Traefik dashboard: http://localhost:8081
 
 ## Checks
 

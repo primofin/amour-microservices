@@ -175,3 +175,18 @@ test('forgot password: email link resets the password once, then profile edits w
   await page.getByRole('button', { name: 'Save changes' }).click()
   await expect(page.getByText('Your profile is updated')).toBeVisible()
 })
+
+test('the API docs page lists the endpoints and can call the API', async ({ page }) => {
+  await page.goto('/api/docs/')
+  await expect(page.getByRole('heading', { name: /AMOUR API/ })).toBeVisible()
+  const op = page.locator('#operations-Products-listProducts')
+  await op.locator('.opblock-summary-control').click()
+  await op.locator('.try-out__btn').click()
+  await op.locator('button.execute').click()
+  await expect(
+    op.locator('.live-responses-table tbody tr.response .response-col_status'),
+  ).toHaveText('200')
+  await expect(op.locator('.live-responses-table .microlight').first()).toContainText(
+    '"items"',
+  )
+})

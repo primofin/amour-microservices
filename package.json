@@ -17,7 +17,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "npm run build:common && npm run typecheck --workspaces --if-present",
-    "test": "npm run build:common && npm run test --workspaces --if-present"
+    "test": "npm run build:common && npm run test --workspaces --if-present",
+    "docs:openapi": "npm run build:common && node scripts/generate-openapi.mjs && prettier --write infra/api-docs/openapi.json"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

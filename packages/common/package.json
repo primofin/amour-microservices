@@ -11,6 +11,10 @@
     "./schemas": {
       "types": "./dist/schemas.d.ts",
       "default": "./dist/schemas.js"
+    },
+    "./openapi": {
+      "types": "./dist/openapi.d.ts",
+      "default": "./dist/openapi.js"
     }
   },
   "scripts": {
@@ -28,6 +32,7 @@
   "devDependencies": {
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "@apidevtools/swagger-parser": "^13.1.0"
   }
 }

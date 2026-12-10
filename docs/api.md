@@ -1,5 +1,7 @@
 # API (v1)
 
+> **Interactive docs:** http://localhost:8080/api/docs (Swagger UI, "Try it out" included). The OpenAPI 3.1 document is generated from the services' own Zod schemas (`packages/common/src/openapi.ts` -> `infra/api-docs/openapi.json`), and tests fail if it disagrees with the real routes. This page is a readable summary; when they differ, trust the Swagger UI.
+
 All paths are under `/api/v1` on the gateway (`http://localhost:8080`). JSON in and out. Auth: `access_token` httpOnly cookie (set by login/register) or `Authorization: Bearer <jwt>`.
 
 Errors share one envelope: `{ "error": { "code", "message", "details?" } }`. Validation failures are `400 validation_error` with `details: [{ path, message }]`. Codes: `unauthorized` 401, `forbidden` 403, `not_found` 404, `conflict` 409, `upstream_error` 502, `internal_error` 500.

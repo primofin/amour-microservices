@@ -83,4 +83,7 @@ expect "login with new password" "200" "$(code -X POST "$API/auth/login" -H 'con
 
 echo "== gateway"
 expect "internal email endpoint is not exposed" "404" "$(code -X POST "$BASE/internal/email" -H 'content-type: application/json' -d '{}')"
+expect "api docs page is served" "200" "$(code "$BASE/api/docs/")"
+# the served spec must be valid JSON that describes the live API
+if curl -fsS "$BASE/api/docs/openapi.json" | jq -e '.openapi == "3.1.0" and (.paths | length) > 10' >/dev/null; then ok "openapi.json is served and describes the API"; else fail "openapi.json missing or invalid"; fi
 echo; echo "smoke: $pass checks passed"
