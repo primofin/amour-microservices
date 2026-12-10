@@ -1,3 +1,15 @@
+export interface Color {
+  name: string
+  hex: string
+  images?: string[]
+}
+
+export interface Sku {
+  color?: string
+  size: string
+  stock: number
+}
+
 export interface Product {
   _id: string
   name: string
@@ -9,7 +21,11 @@ export interface Product {
   description?: string
   category: string
   variants?: string[]
-  size: string | number
+  /** Single size for products without a stock table. */
+  size?: string | number
+  colors?: Color[]
+  /** Stock per colour and size. Absent = no stock tracking. */
+  skus?: Sku[]
   date: string
 }
 

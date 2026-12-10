@@ -18,3 +18,55 @@
     }
   }
 }
+
+.add-product {
+  &__stock {
+    min-width: 0;
+  }
+  &__hint {
+    margin: 0 0 12px;
+    color: #6f6f6f;
+    font-size: 13px;
+  }
+  &__color {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+
+    .form__content__input {
+      flex: 1;
+      margin: 0;
+    }
+    input[type='color'] {
+      width: 44px;
+      height: 44px;
+      padding: 2px;
+      border: 1px solid #bdbdbd;
+      background: #fff;
+    }
+  }
+  &__grid {
+    width: 100%;
+    margin-top: 14px;
+    border-collapse: collapse;
+    font-size: 13px;
+
+    caption {
+      margin-bottom: 6px;
+      text-align: left;
+      font-weight: 500;
+    }
+    th,
+    td {
+      padding: 4px;
+      text-align: left;
+    }
+    td input {
+      width: 56px;
+      padding: 6px;
+      border: 1px solid #bdbdbd;
+    }
+  }
+}

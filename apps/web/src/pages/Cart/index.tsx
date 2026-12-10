@@ -3,6 +3,7 @@ import EmptyCart from '../../components/EmptyCart'
 import CartItem from '../../components/CartItem'
 import CheckoutSidebar from '../../components/CheckoutSidebar'
 import { useCartView } from '../../hooks/useCart'
+import { lineRef } from '../../lib/variants'
 import './cart.scss'
 
 export default function Cart() {
@@ -34,13 +35,11 @@ export default function Cart() {
               <div className="cart__list">
                 {cart.lines.map((line) => (
                   <CartItem
-                    key={line.product._id}
+                    key={`${line.product._id}|${line.color ?? ''}|${line.size ?? ''}`}
                     line={line}
-                    onIncrease={() => cart.add(line.product._id)}
-                    onDecrease={() =>
-                      cart.setQuantity(line.product._id, line.quantity - 1)
-                    }
-                    onRemove={() => cart.remove(line.product._id)}
+                    onIncrease={() => cart.add(lineRef(line))}
+                    onDecrease={() => cart.setQuantity(lineRef(line), line.quantity - 1)}
+                    onRemove={() => cart.remove(lineRef(line))}
                   />
                 ))}
               </div>

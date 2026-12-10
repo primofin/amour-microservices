@@ -13,7 +13,35 @@ const productSchema = new mongoose.Schema(
     description: { type: String },
     category: { type: String, required: true, lowercase: true, trim: true, index: true },
     variants: { type: [String] },
-    size: { type: mongoose.Schema.Types.Mixed, required: true },
+    // single size for products without a stock table (skus)
+    size: {
+      type: mongoose.Schema.Types.Mixed,
+      required: function (this: { skus?: unknown[] }) {
+        return !this.skus?.length
+      },
+    },
+    colors: {
+      type: [
+        {
+          _id: false,
+          name: String,
+          hex: String,
+          images: { type: [String], default: undefined },
+        },
+      ],
+      default: undefined,
+    },
+    skus: {
+      type: [
+        {
+          _id: false,
+          color: String,
+          size: { type: String, required: true },
+          stock: { type: Number, required: true, min: 0 },
+        },
+      ],
+      default: undefined,
+    },
     date: { type: Date, default: Date.now }, // function reference, evaluated per document (legacy bug D9)
   },
   { versionKey: false },

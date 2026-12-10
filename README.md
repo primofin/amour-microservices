@@ -17,12 +17,13 @@ docs/                      architecture.md (diagrams), api.md, migration.md (leg
 - Home: full-bleed hero carousel, "New in" and "Best sellers" product rows, shop-by-category tiles, then the full catalogue
 - Category pages (`/women`, `/men`, `/kids`, `/newin`) with title, product count and a "Filter & Sort" panel (newest, best selling, price low/high, relevancy when searching) and pagination
 - Product cards: discount (`-25%`) or "Best seller" tag, rating, subtitle, struck-through original price, second photo on hover
-- Product page: photo gallery, sticky details panel, size, add to bag / buy now
+- Product page: photo gallery (per-colour photos), sticky details panel, colour swatches, size picker with sold-out sizes disabled, "Only N left", add to bag / buy now
+- Colours, sizes and stock: every product can have a stock table (colour × size → units). The bag keeps one line per colour and size, never lets you order more than the stock (also enforced by the API with `409`), and guest bags are capped at the stock when they merge on login
 - Bag: guest cart in `localStorage` that merges into the server cart on login; quantity controls and order summary with VAT (`VITE_VAT_RATE`)
 
 **Accounts**: register / login (httpOnly JWT cookie), Google OAuth, forgot / reset password by email, profile editing, rate-limited credential endpoints.
 
-**Admin** (emails in `ADMIN_EMAILS`): add, edit and delete products (price, original price, rating, units sold, images, category, size).
+**Admin** (emails in `ADMIN_EMAILS`): add, edit and delete products (price, original price, rating, units sold, images, category, size) and edit colours, sizes and a stock grid per colour and size.
 
 **Platform**: Traefik gateway, one MongoDB database per service, OpenAPI docs at `/api/docs`, optional ELK logging overlay (`docker-compose.logging.yml`), CI to GHCR.
 

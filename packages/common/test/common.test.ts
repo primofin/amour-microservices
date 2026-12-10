@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   authenticate,
+  variantIssue,
   extractToken,
   fetchJson,
   loadEnv,
@@ -138,5 +139,49 @@ describe('requireInternalKey', () => {
     expect(call({ 'x-internal-api-key': 'k'.repeat(20) })).toBeUndefined()
     expect(call({ 'x-internal-api-key': 'nope' })?.status).toBe(401)
     expect(call({})?.status).toBe(401)
+  })
+})
+
+describe('variantIssue', () => {
+  const black = { name: 'Black' }
+  it('accepts a plain single size, rejects a product with neither size nor stock table', () => {
+    expect(variantIssue({ size: 'M' })).toBeNull()
+    expect(variantIssue({ size: 40 })).toBeNull()
+    expect(variantIssue({})).toMatch(/size/i)
+    expect(variantIssue({ size: '' })).toMatch(/size/i)
+  })
+
+  it('accepts a consistent stock table with or without colours', () => {
+    expect(variantIssue({ skus: [{ size: '40' }, { size: '41' }] })).toBeNull()
+    expect(
+      variantIssue({ colors: [black], skus: [{ color: 'black', size: 'S' }] }),
+    ).toBeNull()
+  })
+
+  it.each([
+    ['colours without sizes', { colors: [black], size: 'M' }],
+    ['an unknown colour', { colors: [black], skus: [{ color: 'Red', size: 'S' }] }],
+    ['a missing colour', { colors: [black], skus: [{ size: 'S' }] }],
+    ['a colour when there are none', { skus: [{ color: 'Black', size: 'S' }] }],
+    [
+      'duplicate colours',
+      { colors: [black, { name: 'BLACK' }], skus: [{ color: 'Black', size: 'S' }] },
+    ],
+    [
+      'a repeated combination',
+      {
+        colors: [black],
+        skus: [
+          { color: 'Black', size: 'S' },
+          { color: 'black', size: 's' },
+        ],
+      },
+    ],
+    [
+      'a colour with no sizes',
+      { colors: [black, { name: 'Sand' }], skus: [{ color: 'Black', size: 'S' }] },
+    ],
+  ])('rejects %s', (_name, p) => {
+    expect(variantIssue(p)).not.toBeNull()
   })
 })

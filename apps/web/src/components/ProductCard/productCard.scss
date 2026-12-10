@@ -56,7 +56,27 @@
   }
 
   &__body {
-    padding: 14px 0 0;
+    padding: 12px 0 0;
+  }
+
+  &__swatches {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 10px;
+    padding: 0;
+    list-style: none;
+
+    li:not(.product__swatches-more) {
+      width: 16px;
+      height: 16px;
+      border: 1px solid $border;
+    }
+  }
+
+  &__swatches-more {
+    color: $muted;
+    font-size: 12px;
   }
 
   &__row {

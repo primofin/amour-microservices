@@ -23,17 +23,25 @@ test('guest browses, adds to cart, logs in and the cart merges', async ({
   await page.locator('.product__wrapper a').first().click()
   await expect(page.getByRole('button', { name: /add to bag/i })).toBeVisible()
 
+  // a size is needed first
+  await page.getByRole('button', { name: /add to bag/i }).click()
+  await expect(page.getByRole('alert')).toHaveText('Select a size')
+  await expect(cartCount(page)).toHaveText('0')
+  await page.locator('.pdp__sizes input:not(:disabled)').first().check()
   await page.getByRole('button', { name: /add to bag/i }).click()
   await expect(cartCount(page)).toHaveText('1')
   // the guest cart holds ids and quantities only
   const stored = await page.evaluate(() => localStorage.getItem('amour-cart'))
   expect(JSON.parse(stored!).state.items[0]).toEqual({
     productId: expect.any(String),
+    color: expect.any(String),
+    size: expect.any(String),
     quantity: 1,
   })
 
   await page.getByRole('link', { name: /bag/i }).click()
   await expect(page.getByText('1 QTY')).toBeVisible()
+  await expect(page.locator('.cart-item__variant')).toHaveText(/ · /) // "Black · M"
 
   await page.goto('/auth')
   await page.getByLabel('Username or email').fill(user.username)
@@ -93,25 +101,88 @@ test('admin can create, edit and delete a product; a normal user cannot reach ad
   await page.getByLabel('Units sold').fill('1500')
   await page.getByLabel('Image URL 1').fill('https://picsum.photos/seed/e2e/600/800')
   await page.getByLabel('Category').fill('women')
-  await page.getByLabel('Size').fill('M')
+  await page.getByLabel('Size', { exact: true }).fill('M')
   await page.getByRole('button', { name: 'Add product' }).click()
   await expect(page.getByRole('heading', { name })).toBeVisible()
-  await expect(page.getByText('29% off')).toBeVisible() // 42.5 vs 60
+  await expect(page.getByText('-29%')).toBeVisible() // 42.5 vs 60
   await expect(page.getByText('1.5k')).toBeVisible()
 
   await page.getByRole('link', { name: /update the product info/i }).click()
   await page.getByLabel('Price (€)', { exact: true }).fill('0')
   await page.getByRole('button', { name: 'Save changes' }).click()
   await expect(page.getByText('€0.00')).toBeVisible()
-  await expect(page.getByText('100% off')).toBeVisible() // still discounted against the 60 original
+  await expect(page.getByText('-100%')).toBeVisible() // still discounted against the 60 original
 
   // clearing the field removes the discount (PATCH sends originalPrice: null)
   await page.getByRole('link', { name: /update the product info/i }).click()
   await page.getByLabel('Original price').fill('')
   await page.getByRole('button', { name: 'Save changes' }).click()
   await expect(page.getByText('€0.00')).toBeVisible()
-  await expect(page.getByText(/% off/)).toHaveCount(0)
+  await expect(page.getByText(/^-\d+%$/)).toHaveCount(0)
 
+  await page.getByRole('button', { name: /delete this product/i }).click()
+  await page.getByRole('button', { name: /confirm: delete permanently/i }).click()
+  await expect(page).toHaveURL('/')
+})
+
+test('admin sets colours, sizes and stock; the shopper cannot order more than the stock', async ({
+  page,
+}) => {
+  const email = process.env.E2E_ADMIN_EMAIL
+  const password = process.env.E2E_ADMIN_PASSWORD
+  test.skip(!email || !password, 'set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD')
+
+  await page.goto('/auth')
+  await page.getByLabel('Username or email').fill(email!)
+  await page.getByLabel('Password', { exact: true }).fill(password!)
+  await page.getByRole('button', { name: /log in to amour/i }).click()
+  await expect(page).toHaveURL('/')
+  await page.goto('/admin/addnewproduct')
+
+  const name = `E2E stock ${suffix}`
+  await page.getByLabel('Product name').fill(name)
+  await page.getByLabel('Price (€)', { exact: true }).fill('30')
+  await page.getByLabel('Image URL 1').fill('https://picsum.photos/seed/e2e2/600/800')
+  await page.getByLabel('Category').fill('men')
+  await page.getByRole('button', { name: '+ Add colour' }).click()
+  await page.getByLabel('Colour 1 name').fill('Black')
+  await page.getByRole('button', { name: '+ Add colour' }).click()
+  await page.getByLabel('Colour 2 name').fill('Sand')
+  await page.getByLabel('Sizes, comma separated').fill('S, M')
+  await page.getByLabel('Stock for Black S').fill('2')
+  await page.getByLabel('Stock for Black M').fill('0')
+  await page.getByLabel('Stock for Sand S').fill('5')
+  await page.getByLabel('Stock for Sand M').fill('5')
+  await page.getByRole('button', { name: 'Add product' }).click()
+  await expect(page.getByRole('heading', { name })).toBeVisible()
+
+  // Black: M is sold out, S has two left
+  await expect(page.getByRole('radio', { name: 'Black' })).toBeChecked()
+  await expect(page.getByRole('radio', { name: /^M\s*, sold out/ })).toBeDisabled()
+  await page.getByRole('radio', { name: 'S', exact: true }).check()
+  await expect(page.getByText('Only 2 left')).toBeVisible()
+  await page.getByRole('button', { name: 'Add to bag' }).click()
+  await expect(page.getByTestId('cart-count')).toHaveText('1')
+
+  // in the bag the + button stops at the stock
+  await page.getByRole('link', { name: /bag/i }).click()
+  await expect(page.locator('.cart-item__variant')).toHaveText('Black · S')
+  await page.getByRole('button', { name: /increase quantity/i }).click()
+  await expect(page.getByLabel(/^Quantity of/)).toHaveText('2')
+  await expect(page.getByRole('button', { name: /increase quantity/i })).toBeDisabled()
+
+  // the server refuses too (the UI guard is not the only line of defence)
+  const products = await page.request.get(
+    `/api/v1/products?q=${encodeURIComponent(name)}`,
+  )
+  const id = (await products.json()).items[0]._id
+  const over = await page.request.post('/api/v1/cart/items', {
+    data: { productId: id, color: 'Black', size: 'S', quantity: 1 },
+  })
+  expect(over.status()).toBe(409)
+
+  // clean up: deleting the product also empties it from the bag
+  await page.goto(`/products/${id}`)
   await page.getByRole('button', { name: /delete this product/i }).click()
   await page.getByRole('button', { name: /confirm: delete permanently/i }).click()
   await expect(page).toHaveURL('/')

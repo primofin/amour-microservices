@@ -144,6 +144,71 @@
     font-weight: 500;
   }
 
+  // radio groups: reset the browser fieldset look
+  &__colors,
+  &__sizes-block {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+
+    legend {
+      padding: 0;
+    }
+  }
+
+  &__swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  &__swatch {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid transparent;
+    cursor: pointer;
+
+    input {
+      position: absolute;
+      inset: 0;
+      margin: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+    &.is-selected {
+      border-color: $ink;
+    }
+    &:has(input:focus-visible) {
+      outline: 2px solid $ink;
+      outline-offset: 2px;
+    }
+    &.is-out .pdp__swatch-chip {
+      opacity: 0.4;
+    }
+  }
+
+  &__swatch-chip {
+    width: 32px;
+    height: 32px;
+    border: 1px solid $border;
+  }
+
+  &__error {
+    margin: 12px 0 0;
+    color: $danger;
+    font-size: 13px;
+  }
+
+  &__stock {
+    margin: 12px 0 0;
+    color: $danger;
+    font-size: 13px;
+    font-weight: 500;
+  }
+
   &__sizes,
   &__chips {
     display: flex;
@@ -155,9 +220,31 @@
   }
 
   &__size {
+    position: relative;
     min-width: 64px;
     padding: 14px 16px;
     border: 1px solid $border;
+    cursor: pointer;
+
+    input {
+      position: absolute;
+      inset: 0;
+      margin: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+    &:has(input:focus-visible) {
+      outline: 2px solid $ink;
+      outline-offset: 2px;
+    }
+    &.is-out {
+      color: #a8a8a8;
+      text-decoration: line-through;
+      cursor: not-allowed;
+      input {
+        cursor: not-allowed;
+      }
+    }
 
     &.is-selected {
       border-color: $ink;

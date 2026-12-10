@@ -16,7 +16,16 @@ const u2 = tokenFor('user-2')
 
 let mongod: MongoMemoryServer
 let app: ReturnType<typeof createApp>
-const products = new FakeProducts([product(1, 10), product(2, 5)])
+const tee = {
+  ...product(5, 20),
+  size: undefined,
+  colors: [{ name: 'Black', hex: '#111111' }],
+  skus: [
+    { color: 'Black', size: 'S', stock: 2 },
+    { color: 'Black', size: 'M', stock: 4 },
+  ],
+}
+const products = new FakeProducts([product(1, 10), product(2, 5), tee])
 
 beforeAll(async () => {
   mongod = await MongoMemoryServer.create()
@@ -182,5 +191,68 @@ describe('cart operations', () => {
   it('creates a TTL index on updatedAt', async () => {
     const idx = await CartModel.collection.indexes()
     expect(idx.find((i) => i.name === 'cart_ttl')?.expireAfterSeconds).toBe(90 * 86400)
+  })
+})
+
+describe('variant lines over HTTP', () => {
+  const addTee = (size: string, quantity = 1) =>
+    request(app)
+      .post('/api/v1/cart/items')
+      .set('Authorization', u1)
+      .send({ productId: id(5), color: 'Black', size, quantity })
+
+  it('adds, changes and removes a line identified by colour and size', async () => {
+    await addTee('S').expect(201)
+    await addTee('M', 2).expect(201)
+    const patched = await request(app)
+      .patch(`/api/v1/cart/items/${id(5)}?color=Black&size=M`)
+      .set('Authorization', u1)
+      .send({ quantity: 4 })
+      .expect(200)
+    expect(
+      patched.body.items.map((l: { size: string; quantity: number }) => [
+        l.size,
+        l.quantity,
+      ]),
+    ).toEqual([
+      ['S', 1],
+      ['M', 4],
+    ])
+    const removed = await request(app)
+      .delete(`/api/v1/cart/items/${id(5)}?color=Black&size=S`)
+      .set('Authorization', u1)
+      .expect(200)
+    expect(removed.body.items.map((l: { size: string }) => l.size)).toEqual(['M'])
+    expect(removed.body.totalQuantity).toBe(4)
+  })
+
+  it('answers 409 out_of_stock with the available count', async () => {
+    const res = await addTee('S', 3).expect(409)
+    expect(res.body.error).toMatchObject({
+      code: 'out_of_stock',
+      details: { available: 2 },
+    })
+  })
+
+  it('answers 400 when the size is missing', async () => {
+    await request(app)
+      .post('/api/v1/cart/items')
+      .set('Authorization', u1)
+      .send({ productId: id(5), color: 'Black' })
+      .expect(400)
+  })
+
+  it('stores variant lines per user and survives a reload', async () => {
+    await addTee('S').expect(201)
+    const mine = await request(app)
+      .get('/api/v1/cart')
+      .set('Authorization', u1)
+      .expect(200)
+    expect(mine.body.items[0]).toMatchObject({ color: 'Black', size: 'S', stock: 2 })
+    const theirs = await request(app)
+      .get('/api/v1/cart')
+      .set('Authorization', u2)
+      .expect(200)
+    expect(theirs.body.items).toEqual([])
   })
 })

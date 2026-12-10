@@ -18,6 +18,22 @@ const result = await ProductModel.bulkWrite(
     },
   })),
 )
+// Colours, sizes and stock for products created before variants existed. Only products without a stock
+// table are touched, so stock edited in the admin UI is never reset.
+const withVariants = catalog.filter((p) => p.skus?.length)
+const stocked = await ProductModel.bulkWrite(
+  withVariants.map((product) => ({
+    updateOne: {
+      filter: { name: product.name, skus: { $exists: false } },
+      update: {
+        $set: { colors: product.colors, skus: product.skus },
+        $unset: { size: '' },
+      },
+    },
+  })),
+)
+// eslint-disable-next-line no-console
+console.log(`stock: ${stocked.modifiedCount} products got colours, sizes and stock`)
 // Products that now have real photos swap them in, but only while they still show the placeholder
 // pictures, so photos changed in the admin UI are never overwritten.
 const withRealPhotos = catalog.filter((p) => !p.images[0]?.includes('picsum.photos'))

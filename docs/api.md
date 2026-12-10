@@ -30,27 +30,28 @@ Errors share one envelope: `{ "error": { "code", "message", "details?" } }`. Val
 |---|---|---|
 | `GET /products?category=&q=&variant=&ids=&sort=&page=&limit=` | – | `ids` is comma separated (max 100). `limit` 1–100 (default 20). `q` uses a text index on name + description. `sort`: `newest` (default; relevance when searching), `sold`, `priceAsc`, `priceDesc`; an explicit `sort` also overrides relevance. Returns `{ items, total, page, limit }` |
 | `GET /products/:id` | – | `404` if unknown |
-| `POST /products` | admin | `{ name, price ≥ 0, originalPrice?, rating? (0–5), sold? (int ≥ 0), images[≥1], description?, category, variants?, size }` → `201 product`. `originalPrice` must be greater than `price` (`400` otherwise) |
+| `POST /products` | admin | `{ name, price ≥ 0, originalPrice?, rating? (0–5), sold? (int ≥ 0), images[≥1], description?, category, variants?, size?, colors?, skus? }` → `201 product`. `size` is required unless `skus` is given. `originalPrice` must be greater than `price` (`400` otherwise) |
 | `PATCH /products/:id` | admin | any subset of the create fields (`price: 0` is valid). `originalPrice: null` removes the discount. The discount rule is checked against the stored price when only one side changes (`400`) |
 | `DELETE /products/:id` | admin | `204` |
 
-`product`: `{ _id, name, price, originalPrice?, rating?, sold, images[], description?, category, variants?, size (string | number), date }`.
+`product`: `{ _id, name, price, originalPrice?, rating?, sold, images[], description?, category, variants?, size? (string | number), colors?, skus?, date }`.
 
 - `price` is always the selling price: carts and totals use it. `originalPrice` only exists for display (strikethrough and the "-20%" badge, derived as `round(1 - price / originalPrice)`).
+- **Colours, sizes and stock.** `colors: [{ name, hex: '#rrggbb', images? }]` (max 12; `images` replace the product photos on the product page for that colour) and `skus: [{ color?, size, stock (int ≥ 0) }]` (max 200) form the stock table. Rules (`400` otherwise): colours need at least one size; every sku names one of the colours (and none when there are no colours); each colour/size pair appears once; every colour has a sku. Without `skus` a product behaves as before: one `size`, no stock tracking. `colors` and `skus` can be patched like any field; send `[]` for both (plus a `size`) to remove the stock table. The rules are checked against the merged product on `PATCH`.
 - `rating` and `sold` are admin-editable placeholders until a reviews service and an order service can compute them. `sold` is `0` for legacy products. Documents created before these fields existed simply omit them.
 
 ## cart-service (user id always from the JWT)
 
 | Method & path | Body | Notes |
 |---|---|---|
-| `GET /cart` | | `{ items: [{ product, quantity }], totalQuantity, subtotal }`; prices from product-service; deleted products are pruned |
-| `POST /cart/items` | `{ productId, quantity = 1 }` | adds to the existing quantity, `404` unknown product |
-| `PATCH /cart/items/:productId` | `{ quantity 0–99 }` | sets the quantity; `0` removes |
-| `DELETE /cart/items/:productId` | | returns the cart |
-| `POST /cart/merge` | `{ items: [{ productId, quantity }] }` | sums with the server cart (cap 99), ignores unknown products |
+| `GET /cart` | | `{ items: [{ product, quantity, color?, size?, stock }], totalQuantity, subtotal }`; prices from product-service; lines whose product, colour or size no longer exists are pruned. `stock` is the units available for that line (`null` when the product has no stock table) and can be below `quantity` if stock dropped after adding |
+| `POST /cart/items` | `{ productId, color?, size?, quantity = 1 }` | adds to the existing quantity, `404` unknown product. Products with a stock table need `size` (and `color` when they have colours), others must omit both (`400`). Past the stock: `409 out_of_stock` with `details.available` |
+| `PATCH /cart/items/:productId?color=&size=` | `{ quantity 0–99 }` | sets the quantity of that line; `0` removes. `409 out_of_stock` above the stock |
+| `DELETE /cart/items/:productId?color=&size=` | | removes that line, returns the cart |
+| `POST /cart/merge` | `{ items: [{ productId, color?, size?, quantity }] }` | sums with the server cart (cap 99 and the stock), ignores unknown products, colours and sizes |
 | `DELETE /cart` | | `204` |
 
-Product-service unavailable → `502`.
+Cart lines are identified by product id, colour and size, so two sizes of one product are two lines. Matching is case-insensitive and the stored spelling is the product's. Stock is checked when adding or changing a line, not reserved: it is not decremented until an order service exists. Product-service unavailable → `502`.
 
 ## Health (every service, not routed publicly except through the service path prefixes)
 

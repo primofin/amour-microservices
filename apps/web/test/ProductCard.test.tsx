@@ -41,4 +41,31 @@ describe('ProductCard', () => {
       `/products/${product(3)._id}`,
     )
   })
+
+  it('shows colour swatches, capped with a +N counter', () => {
+    const colors = ['Black', 'Sand', 'Navy', 'Olive', 'Grey', 'Red', 'Pink'].map(
+      (name) => ({
+        name,
+        hex: '#123456',
+      }),
+    )
+    renderApp(<ProductCard product={product(1, { colors })} />)
+    expect(screen.getByRole('list', { name: 'Colours' }).children).toHaveLength(6) // 5 swatches + "+2"
+    expect(screen.getByText('+2')).toBeInTheDocument()
+  })
+
+  it('tags a product with no stock left as sold out, ahead of any discount', () => {
+    renderApp(
+      <ProductCard
+        product={product(1, {
+          originalPrice: 40,
+          price: 20,
+          size: undefined,
+          skus: [{ size: 'M', stock: 0 }],
+        })}
+      />,
+    )
+    expect(screen.getByText('Sold out')).toBeInTheDocument()
+    expect(screen.queryByText('-50%')).toBeNull()
+  })
 })

@@ -21,6 +21,8 @@ const toProduct = (row: Row): Product => ({
   category: row.category,
   variants: row.variants,
   size: row.size,
+  colors: row.colors?.length ? row.colors : undefined,
+  skus: row.skus?.length ? row.skus : undefined,
   date: (row.date ?? new Date(0)).toISOString(),
 })
 

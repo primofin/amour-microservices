@@ -90,3 +90,43 @@ describe('guest cart store', () => {
     expect(() => migrateLegacyCart()).not.toThrow()
   })
 })
+
+describe('guest cart lines with colour and size', () => {
+  const black = (size: string) => ({ productId: id(1), color: 'Black', size })
+
+  it('keeps variants of one product as separate lines and stores colour and size', () => {
+    reset()
+    const s = useCartStore.getState()
+    s.add(black('S'))
+    s.add(black('S'))
+    s.add(black('M'), 2)
+    expect(useCartStore.getState().items).toEqual([
+      { ...black('S'), quantity: 2 },
+      { ...black('M'), quantity: 2 },
+    ])
+    const saved = JSON.parse(localStorage.getItem(CART_STORAGE_KEY) ?? '{}')
+    expect(saved.state.items[0]).toEqual({ ...black('S'), quantity: 2 })
+  })
+
+  it('changes and removes only the matching line', () => {
+    reset()
+    const s = useCartStore.getState()
+    s.add(black('S'), 2)
+    s.add(black('M'), 2)
+    s.setQuantity(black('S'), 5)
+    s.remove(black('M'))
+    expect(useCartStore.getState().items).toEqual([{ ...black('S'), quantity: 5 }])
+    s.remove(id(1)) // the plain line does not match a variant line
+    expect(useCartStore.getState().items).toHaveLength(1)
+  })
+
+  it('removeMany drops every line of a deleted product', () => {
+    reset()
+    const s = useCartStore.getState()
+    s.add(black('S'))
+    s.add(black('M'))
+    s.add(id(2))
+    s.removeMany([id(1)])
+    expect(useCartStore.getState().items).toEqual([{ productId: id(2), quantity: 1 }])
+  })
+})

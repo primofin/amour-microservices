@@ -1,8 +1,11 @@
-import { useForm, useFieldArray } from 'react-hook-form'
+import { useForm, useFieldArray, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
+  NO_COLOR_KEY,
   emptyProductForm,
+  parseSizes,
   productFormSchema,
+  stockKey,
   type ProductForm as Values,
 } from '../../lib/schemas'
 import { FieldError, FormStatus } from '../FormError'
@@ -32,6 +35,8 @@ export default function ProductForm({
     register,
     control,
     handleSubmit,
+    getValues,
+    setValue,
     formState: { errors },
   } = useForm<Values>({
     resolver: zodResolver(productFormSchema),
@@ -39,6 +44,15 @@ export default function ProductForm({
   })
   const images = useFieldArray({ control, name: 'images' })
   const variants = useFieldArray({ control, name: 'variants' })
+  const colors = useFieldArray({ control, name: 'colors' })
+  const colorValues = useWatch({ control, name: 'colors' })
+  const stock = useWatch({ control, name: 'stock' })
+  const sizeList = parseSizes(useWatch({ control, name: 'sizes' }))
+  // one row per colour, or a single row when the product has no colours
+  const stockRows =
+    colorValues.length > 0
+      ? colorValues.map((c, i) => ({ key: c.key, label: c.name || `Colour ${i + 1}` }))
+      : [{ key: NO_COLOR_KEY, label: 'All' }]
 
   return (
     <div className="add-product__form">
@@ -174,6 +188,111 @@ export default function ProductForm({
           <button type="button" onClick={() => variants.append({ value: '' })}>
             + Add variant
           </button>
+        </fieldset>
+
+        <fieldset className="add-product__stock">
+          <legend className="form__content__label">
+            Colours, sizes and stock (optional)
+          </legend>
+          <p className="add-product__hint">
+            Add sizes to track stock per colour and size. Shoppers then pick a colour and
+            size and cannot order more than is in stock. Leave the sizes empty to use the
+            single size below.
+          </p>
+          {colors.fields.map((f, i) => (
+            <div key={f.id} className="add-product__color">
+              <input
+                aria-label={`Colour ${i + 1} name`}
+                placeholder="Black"
+                className="form__content__input"
+                {...register(`colors.${i}.name`)}
+              />
+              <input
+                type="color"
+                aria-label={`Colour ${i + 1} swatch`}
+                {...register(`colors.${i}.hex`)}
+              />
+              <button
+                type="button"
+                aria-label={`Remove colour ${i + 1}`}
+                onClick={() => colors.remove(i)}
+              >
+                ×
+              </button>
+              <FieldError
+                message={
+                  errors.colors?.[i]?.name?.message ?? errors.colors?.[i]?.hex?.message
+                }
+              />
+            </div>
+          ))}
+          <button
+            type="button"
+            onClick={() =>
+              colors.append({ key: `c${Date.now()}`, name: '', hex: '#111111' })
+            }
+          >
+            + Add colour
+          </button>
+
+          <label htmlFor="sizes" className="form__content__label">
+            Sizes, comma separated
+          </label>
+          <input
+            id="sizes"
+            placeholder="XS, S, M, L"
+            className="form__content__input"
+            {...register('sizes')}
+          />
+          <FieldError message={errors.sizes?.message} />
+
+          {sizeList.length > 0 && (
+            <table className="add-product__grid">
+              <caption>Units in stock</caption>
+              <thead>
+                <tr>
+                  <th scope="col">
+                    <span className="visually-hidden">Colour</span>
+                  </th>
+                  {sizeList.map((s) => (
+                    <th key={s} scope="col">
+                      {s}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {stockRows.map((row) => (
+                  <tr key={row.key}>
+                    <th scope="row">{row.label}</th>
+                    {sizeList.map((s) => (
+                      <td key={s}>
+                        <input
+                          inputMode="numeric"
+                          aria-label={`Stock for ${row.label} ${s}`}
+                          placeholder="0"
+                          value={stock[stockKey(row.key, s)] ?? ''}
+                          onChange={(e) =>
+                            setValue(
+                              'stock',
+                              {
+                                ...getValues('stock'),
+                                [stockKey(row.key, s)]: e.target.value,
+                              },
+                              { shouldDirty: true },
+                            )
+                          }
+                        />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <FieldError
+            message={(errors.stock as { message?: string } | undefined)?.message}
+          />
         </fieldset>
 
         <label htmlFor="size" className="form__content__label">

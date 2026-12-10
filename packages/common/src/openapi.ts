@@ -71,6 +71,23 @@ const setCookie = {
   },
 }
 
+const lineParams = [
+  {
+    name: 'color',
+    in: 'query',
+    description: 'Colour of the line (products with colours).',
+    schema: { type: 'string' },
+    example: 'Black',
+  },
+  {
+    name: 'size',
+    in: 'query',
+    description: 'Size of the line (products with a stock table).',
+    schema: { type: 'string' },
+    example: 'M',
+  },
+]
+
 const pathId = (name: string, description: string) => ({
   name,
   in: 'path',
@@ -96,7 +113,15 @@ const exampleProduct = {
   description: 'Light linen dress for warm days.',
   category: 'women',
   variants: ['summer', 'linen'],
-  size: 'M',
+  colors: [
+    { name: 'Sand', hex: '#d8c3a5' },
+    { name: 'Black', hex: '#111111' },
+  ],
+  skus: [
+    { color: 'Sand', size: 'S', stock: 8 },
+    { color: 'Sand', size: 'M', stock: 3 },
+    { color: 'Black', size: 'M', stock: 0 },
+  ],
 }
 
 const paths: Record<string, Record<string, Operation>> = {
@@ -434,15 +459,19 @@ const paths: Record<string, Record<string, Operation>> = {
       tags: ['Cart'],
       operationId: 'addCartItem',
       summary: 'Add a product (adds to the existing quantity)',
+      description:
+        'Products with a stock table need `size` (and `color` when they have colours); other products must omit both. Adding past the stock answers `409 out_of_stock` with `details.available`.',
       'x-service': 'cart-service',
       security: SESSION_AUTH,
       requestBody: body('AddCartItemRequest', {
         productId: '000000000000000000000001',
+        color: 'Black',
+        size: 'M',
         quantity: 1,
       }),
       responses: {
         '201': okJson('The updated cart.', ref('Cart')),
-        ...errors(400, 401, 404, 502),
+        ...errors(400, 401, 404, 409, 502),
       },
     }),
   },
@@ -451,22 +480,26 @@ const paths: Record<string, Record<string, Operation>> = {
       tags: ['Cart'],
       operationId: 'setCartItemQuantity',
       summary: 'Set a line quantity (0 removes it)',
+      description:
+        'The line is identified by product id plus the `color` and `size` query parameters (omit both for products without a stock table). Above the stock the answer is `409 out_of_stock`.',
       'x-service': 'cart-service',
       security: SESSION_AUTH,
-      parameters: [pathId('productId', 'Product id')],
+      parameters: [pathId('productId', 'Product id'), ...lineParams],
       requestBody: body('SetCartItemRequest', { quantity: 2 }),
       responses: {
         '200': okJson('The updated cart.', ref('Cart')),
-        ...errors(400, 401, 502),
+        ...errors(400, 401, 409, 502),
       },
     }),
     delete: op({
       tags: ['Cart'],
       operationId: 'removeCartItem',
       summary: 'Remove a line',
+      description:
+        'Identified like the quantity endpoint: product id plus `color` and `size`.',
       'x-service': 'cart-service',
       security: SESSION_AUTH,
-      parameters: [pathId('productId', 'Product id')],
+      parameters: [pathId('productId', 'Product id'), ...lineParams],
       responses: {
         '200': okJson('The updated cart.', ref('Cart')),
         ...errors(400, 401, 502),
@@ -479,7 +512,7 @@ const paths: Record<string, Record<string, Operation>> = {
       operationId: 'mergeCart',
       summary: 'Merge a guest cart into your cart',
       description:
-        'Quantities are summed with the server cart (capped at 99). Unknown products are ignored. The web app calls this right after sign-in.',
+        'Quantities are summed with the server cart (capped at 99 and at the stock). Unknown products, colours and sizes are ignored. The web app calls this right after sign-in.',
       'x-service': 'cart-service',
       security: SESSION_AUTH,
       requestBody: body('MergeCartRequest', {
@@ -640,16 +673,7 @@ export function buildOpenApiSpec(): Json {
         },
         Product: {
           type: 'object',
-          required: [
-            '_id',
-            'name',
-            'price',
-            'sold',
-            'images',
-            'category',
-            'size',
-            'date',
-          ],
+          required: ['_id', 'name', 'price', 'sold', 'images', 'category', 'date'],
           properties: {
             _id: ref('ObjectId'),
             name: { type: 'string' },
@@ -665,8 +689,40 @@ export function buildOpenApiSpec(): Json {
             description: { type: 'string' },
             category: { type: 'string' },
             variants: { type: 'array', items: { type: 'string' } },
-            size: { oneOf: [{ type: 'string' }, { type: 'number' }] },
+            size: {
+              oneOf: [{ type: 'string' }, { type: 'number' }],
+              description: 'Single size for products without a stock table (`skus`).',
+            },
+            colors: { type: 'array', items: ref('Color') },
+            skus: {
+              type: 'array',
+              items: ref('Sku'),
+              description:
+                'Stock per colour and size. When present the product must be bought with a size (and a colour when it has colours); when absent there is no stock tracking.',
+            },
             date: { type: 'string', format: 'date-time' },
+          },
+        },
+        Color: {
+          type: 'object',
+          required: ['name', 'hex'],
+          properties: {
+            name: { type: 'string', example: 'Black' },
+            hex: { type: 'string', pattern: '^#[0-9a-fA-F]{6}$', example: '#111111' },
+            images: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'Photos shown for this colour instead of the product photos.',
+            },
+          },
+        },
+        Sku: {
+          type: 'object',
+          required: ['size', 'stock'],
+          properties: {
+            color: { type: 'string', description: 'One of the product colours.' },
+            size: { type: 'string', example: 'M' },
+            stock: { type: 'integer', minimum: 0, description: 'Units in stock.' },
           },
         },
         ProductPage: {
@@ -681,10 +737,17 @@ export function buildOpenApiSpec(): Json {
         },
         CartLine: {
           type: 'object',
-          required: ['product', 'quantity'],
+          required: ['product', 'quantity', 'stock'],
           properties: {
             product: ref('Product'),
             quantity: { type: 'integer', minimum: 1 },
+            color: { type: 'string' },
+            size: { type: 'string' },
+            stock: {
+              type: ['integer', 'null'],
+              description:
+                'Units available for this colour and size; null when the product has no stock table. Can be below `quantity` if stock dropped after adding.',
+            },
           },
         },
         Cart: {

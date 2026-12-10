@@ -41,6 +41,58 @@ export const resetPasswordSchema = z.object({ password: passwordSchema })
 // --- product-service ---
 export const PRODUCT_SORTS = ['newest', 'sold', 'priceAsc', 'priceDesc'] as const
 
+export const MAX_STOCK = 100_000
+
+export const colorSchema = z.object({
+  name: z.string().trim().min(1).max(30),
+  /** Swatch colour, #rrggbb. */
+  hex: z.string().regex(/^#[0-9a-f]{6}$/i, 'Use a #rrggbb colour'),
+  /** Photos for this colour; the product page shows them instead of the product's own when set. */
+  images: z.array(z.string().trim().min(4)).max(10).optional(),
+})
+
+/** One purchasable combination and how many units are in stock. */
+export const skuSchema = z.object({
+  color: z.string().trim().min(1).max(30).optional(),
+  size: z.string().trim().min(1).max(20),
+  stock: z.number().int().min(0).max(MAX_STOCK),
+})
+
+/**
+ * Cross-field rules for colours and sizes, applied to a whole product (a patch is merged with the stored
+ * product first). Returns a message, or null when valid. Without `skus` a product behaves as before: one
+ * `size`, no stock tracking.
+ */
+export function variantIssue(p: {
+  size?: string | number | undefined
+  colors?: { name: string }[] | undefined
+  skus?: { color?: string | undefined; size: string }[] | undefined
+}): string | null {
+  const colors = p.colors ?? []
+  const skus = p.skus ?? []
+  if (skus.length === 0) {
+    if (colors.length > 0) return 'Colours need at least one size with stock'
+    return p.size === undefined || p.size === '' ? 'Size is required' : null
+  }
+  const names = colors.map((c) => c.name.toLowerCase())
+  if (new Set(names).size !== names.length) return 'Colour names must be unique'
+  const seen = new Set<string>()
+  for (const s of skus) {
+    const color = s.color?.toLowerCase()
+    if (colors.length > 0 && (color === undefined || !names.includes(color)))
+      return `Unknown colour "${s.color ?? ''}" in the stock table`
+    if (colors.length === 0 && color !== undefined)
+      return 'The stock table names a colour but the product has no colours'
+    const key = `${color ?? ''}|${s.size.toLowerCase()}`
+    if (seen.has(key)) return 'Each colour and size can appear only once'
+    seen.add(key)
+  }
+  for (const n of names)
+    if (!skus.some((s) => s.color?.toLowerCase() === n))
+      return `Colour "${n}" has no sizes`
+  return null
+}
+
 const productFields = z.object({
   name: z.string().trim().min(2).max(100),
   price: z.number().min(0),
@@ -54,14 +106,22 @@ const productFields = z.object({
   description: z.string().trim().max(2000).optional(),
   category: z.string().trim().toLowerCase().min(2).max(50),
   variants: z.array(z.string().trim().min(1).max(50)).optional(),
-  size: z.union([z.string().trim().min(1), z.number()]),
+  /** Single size for products without a stock table. Optional when `skus` is given. */
+  size: z.union([z.string().trim().min(1), z.number()]).optional(),
+  colors: z.array(colorSchema).max(12).optional(),
+  skus: z.array(skuSchema).max(200).optional(),
 })
 
 const discountMessage = 'Original price must be higher than the price'
-export const productInputSchema = productFields.refine(
-  (p) => p.originalPrice === undefined || p.originalPrice > p.price,
-  { message: discountMessage, path: ['originalPrice'] },
-)
+export const productInputSchema = productFields
+  .refine((p) => p.originalPrice === undefined || p.originalPrice > p.price, {
+    message: discountMessage,
+    path: ['originalPrice'],
+  })
+  .superRefine((p, ctx) => {
+    const issue = variantIssue(p)
+    if (issue) ctx.addIssue({ code: 'custom', message: issue, path: ['skus'] })
+  })
 /** `originalPrice: null` removes the discount. The cross-check against the stored price happens in the service. */
 export const productPatchSchema = productFields
   .partial()
@@ -91,14 +151,28 @@ export const productQuerySchema = z.object({
 
 // --- cart-service ---
 export const quantitySchema = z.number().int().min(0).max(99)
+/** Which variant of a product a cart line is for. Both are omitted for products without a stock table. */
+const lineVariant = {
+  color: z.string().trim().min(1).max(30).optional(),
+  size: z.string().trim().min(1).max(20).optional(),
+}
 export const addCartItemSchema = z.object({
   productId: objectId,
+  ...lineVariant,
   quantity: z.number().int().min(1).max(99).default(1),
 })
 export const setCartItemSchema = z.object({ quantity: quantitySchema })
+/** Identifies the line to change or remove (PATCH/DELETE /cart/items/:productId). */
+export const cartLineQuerySchema = z.object(lineVariant)
 export const mergeCartSchema = z.object({
   items: z
-    .array(z.object({ productId: objectId, quantity: z.number().int().min(1).max(99) }))
+    .array(
+      z.object({
+        productId: objectId,
+        ...lineVariant,
+        quantity: z.number().int().min(1).max(99),
+      }),
+    )
     .max(100),
 })
 

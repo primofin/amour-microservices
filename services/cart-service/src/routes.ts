@@ -4,6 +4,7 @@ import {
   REQUEST_ID_HEADER,
   addCartItemSchema,
   authenticate,
+  cartLineQuerySchema,
   mergeCartSchema,
   objectId,
   setCartItemSchema,
@@ -26,21 +27,28 @@ export function cartRoutes(service: CartService, jwtSecret: string): Router {
   })
 
   router.post('/items', async (req, res) => {
-    const { productId, quantity } = addCartItemSchema.parse(req.body)
-    res
-      .status(201)
-      .json(await service.addItem(req.auth!.userId, productId, quantity, rid(res)))
+    const { productId, quantity, color, size } = addCartItemSchema.parse(req.body)
+    res.status(201).json(
+      await service.addItem(req.auth!.userId, productId, quantity, rid(res), {
+        color,
+        size,
+      }),
+    )
   })
 
   router.patch('/items/:productId', async (req, res) => {
     const { productId } = itemParams.parse(req.params)
     const { quantity } = setCartItemSchema.parse(req.body)
-    res.json(await service.setItem(req.auth!.userId, productId, quantity, rid(res)))
+    const variant = cartLineQuerySchema.parse(req.query)
+    res.json(
+      await service.setItem(req.auth!.userId, productId, quantity, rid(res), variant),
+    )
   })
 
   router.delete('/items/:productId', async (req, res) => {
     const { productId } = itemParams.parse(req.params)
-    res.json(await service.removeItem(req.auth!.userId, productId, rid(res)))
+    const variant = cartLineQuerySchema.parse(req.query)
+    res.json(await service.removeItem(req.auth!.userId, productId, rid(res), variant))
   })
 
   router.post('/merge', async (req, res) => {

@@ -58,13 +58,35 @@ expect "admin delete 204" "204" "$(code -b "$TMP/a.jar" -X DELETE "$API/products
 
 echo "== cart (through user JWT)"
 expect "cart needs auth" "401" "$(code "$API/cart")"
-curl -s -b "$TMP/u.jar" -o /dev/null -X POST "$API/cart/items" -H 'content-type: application/json' -d "{\"productId\":\"$PID1\",\"quantity\":2}"
-MERGE_BODY="{\"items\":[{\"productId\":\"$PID1\",\"quantity\":1},{\"productId\":\"$PID2\",\"quantity\":2}]}"
+# first colour/size that is in stock (empty for products without a stock table)
+pick() { curl -s "$API/products/$1" | jq -c '(.skus // []) | map(select(.stock>=5)) | (.[0] // {}) | {color,size} | with_entries(select(.value!=null))'; }
+qs() { echo "$1" | jq -r 'to_entries|map(.key+"="+(.value|@uri))|join("&")'; }
+V1="$(pick "$PID1")"; V2="$(pick "$PID2")"
+curl -s -b "$TMP/u.jar" -o /dev/null -X POST "$API/cart/items" -H 'content-type: application/json' \
+  -d "$(jq -nc --arg id "$PID1" --argjson v "$V1" '{productId:$id,quantity:2}+$v')"
+MERGE_BODY="$(jq -nc --arg a "$PID1" --arg b "$PID2" --argjson v1 "$V1" --argjson v2 "$V2" \
+  '{items:[({productId:$a,quantity:1}+$v1),({productId:$b,quantity:2}+$v2)]}')"
 merged="$(curl -s -b "$TMP/u.jar" -X POST "$API/cart/merge" -H 'content-type: application/json' -d "$MERGE_BODY")"
 expect "merge guest cart" "5" "$(echo "$merged" | jq '.totalQuantity')"
 expect "cart populated" "true" "$(curl -s -b "$TMP/u.jar" "$API/cart" | jq '(.items|all(.product.name!=null)) and .subtotal>0')"
-expect "set quantity 0 removes" "1" "$(curl -s -b "$TMP/u.jar" -X PATCH "$API/cart/items/$PID1" -H 'content-type: application/json' -d '{"quantity":0}' | jq '.items|length')"
+expect "set quantity 0 removes" "1" "$(curl -s -b "$TMP/u.jar" -X PATCH "$API/cart/items/$PID1?$(qs "$V1")" -H 'content-type: application/json' -d '{"quantity":0}' | jq '.items|length')"
 expect "clear cart" "204" "$(code -b "$TMP/u.jar" -X DELETE "$API/cart")"
+
+echo "== colours, sizes and stock"
+withsku="$(curl -s "$API/products?limit=100" | jq -r '[.items[]|select((.skus // [])|length>0)][0]._id')"
+[ "$withsku" != "null" ] || fail "no seeded product has a stock table (run the seed)"
+sku="$(curl -s "$API/products/$withsku" | jq -c '[.skus[]|select(.stock>0)][0]')"
+stock="$(echo "$sku" | jq '.stock')"
+vq="$(echo "$sku" | jq -c '{color,size} | with_entries(select(.value!=null))')"
+body() { jq -nc --arg id "$withsku" --argjson v "$vq" --argjson q "$1" '{productId:$id,quantity:$q}+$v'; }
+post() { curl -s -b "$TMP/u.jar" -o /dev/null -w '%{http_code}' -X POST "$API/cart/items" -H 'content-type: application/json' -d "$1"; }
+expect "product page lists colours and stock" "true" "$(curl -s "$API/products/$withsku" | jq '(.skus|length)>0 and all(.skus[]; .stock>=0)')"
+expect "adding without a size is refused" "400" "$(post "$(jq -nc --arg id "$withsku" '{productId:$id,quantity:1}')")"
+expect "adding a variant in stock works" "201" "$(post "$(body 1)")"
+expect "adding past the stock is refused" "409" "$(post "$(body "$((stock + 1))")")"
+expect "409 explains how many are left" "out_of_stock" "$(curl -s -b "$TMP/u.jar" -X POST "$API/cart/items" -H 'content-type: application/json' -d "$(body "$((stock + 1))")" | jq -r '.error.code')"
+expect "cart line carries its stock" "true" "$(curl -s -b "$TMP/u.jar" "$API/cart" | jq --argjson s "$stock" '.items[0].stock==$s')"
+curl -s -b "$TMP/u.jar" -o /dev/null -X DELETE "$API/cart"
 
 echo "== password reset (via Mailpit)"
 a="$(curl -s -X POST "$API/auth/forgot-password" -H 'content-type: application/json' -d "{\"email\":\"$E\"}")"

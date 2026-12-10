@@ -1,4 +1,5 @@
 import { PHOTO_CREDITS } from '@amour/common/credits'
+import { variantsFor } from './seedVariants.js'
 import type { ProductInput } from './types.js'
 
 /**
@@ -28,15 +29,19 @@ const item = (
   description: string,
   extra: Extra,
   images = 3,
-): ProductInput => ({
-  name,
-  category,
-  price,
-  size,
-  description,
-  images: photos(slug, images),
-  ...extra,
-})
+): ProductInput => {
+  const variants = variantsFor(slug)
+  return {
+    name,
+    category,
+    price,
+    // a stock table replaces the single size
+    ...(variants ? variants : { size }),
+    description,
+    images: photos(slug, images),
+    ...extra,
+  }
+}
 
 export const women: ProductInput[] = [
   item(

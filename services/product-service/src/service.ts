@@ -1,4 +1,4 @@
-import { badRequest, notFound } from '@amour/common'
+import { badRequest, notFound, variantIssue } from '@amour/common'
 import type { ProductRepository } from './repository.js'
 import type {
   Product,
@@ -37,6 +37,17 @@ export class ProductService {
       if (original !== null && original !== undefined && original <= price) {
         throw badRequest('Original price must be higher than the price')
       }
+    }
+    // Colours, sizes and the single size must stay consistent: check the merged result.
+    if ('colors' in patch || 'skus' in patch || 'size' in patch) {
+      const current = await this.repo.findById(id)
+      if (!current) throw notFound('Product not found')
+      const issue = variantIssue({
+        size: 'size' in patch ? patch.size : current.size,
+        colors: 'colors' in patch ? patch.colors : current.colors,
+        skus: 'skus' in patch ? patch.skus : current.skus,
+      })
+      if (issue) throw badRequest(issue)
     }
     const product = await this.repo.update(id, patch)
     if (!product) throw notFound('Product not found')

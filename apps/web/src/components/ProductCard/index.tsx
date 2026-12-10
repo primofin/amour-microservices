@@ -8,11 +8,16 @@ import {
   productSubtitle,
   productTag,
 } from '../../lib/format'
+import { isSoldOut } from '../../lib/variants'
 import './productCard.scss'
+
+const MAX_SWATCHES = 5
 
 export default function ProductCard({ product }: { product: Product }) {
   const discounted = discountPercent(product.price, product.originalPrice) !== null
-  const tag = productTag(product)
+  const soldOut = isSoldOut(product)
+  const tag = soldOut ? { label: 'Sold out', dark: true } : productTag(product)
+  const colors = product.colors ?? []
   const [main, alt] = product.images
   return (
     <article className="product__wrapper">
@@ -43,6 +48,20 @@ export default function ProductCard({ product }: { product: Product }) {
           )}
         </div>
         <figcaption className="product__body">
+          {colors.length > 0 && (
+            <ul className="product__swatches" aria-label="Colours">
+              {colors.slice(0, MAX_SWATCHES).map((c) => (
+                <li key={c.name} title={c.name} style={{ background: c.hex }}>
+                  <span className="visually-hidden">{c.name}</span>
+                </li>
+              ))}
+              {colors.length > MAX_SWATCHES && (
+                <li className="product__swatches-more">
+                  +{colors.length - MAX_SWATCHES}
+                </li>
+              )}
+            </ul>
+          )}
           <div className="product__row">
             <h3 className="product__name">{product.name}</h3>
             {product.rating !== undefined && product.rating > 0 && (

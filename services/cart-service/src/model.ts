@@ -7,6 +7,8 @@ const cartSchema = new mongoose.Schema(
       {
         _id: false,
         productId: { type: String, required: true },
+        color: { type: String },
+        size: { type: String },
         quantity: { type: Number, required: true, min: 1, max: 99 },
       },
     ],

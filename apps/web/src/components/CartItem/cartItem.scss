@@ -41,6 +41,17 @@
     color: $muted;
   }
 
+  &__variant {
+    margin: 4px 0 0;
+    font-weight: 500;
+  }
+
+  &__stock {
+    margin: 10px 0 0;
+    color: $danger;
+    font-size: 13px;
+  }
+
   &__unit {
     display: flex;
     gap: 8px;
@@ -71,8 +82,12 @@
       font-size: 18px;
       cursor: pointer;
 
-      &:hover {
+      &:hover:not(:disabled) {
         background: $surface-muted;
+      }
+      &:disabled {
+        opacity: 0.35;
+        cursor: not-allowed;
       }
     }
   }

@@ -1,3 +1,5 @@
+import { variantIssue } from '@amour/common'
+import { variantsFor } from '../src/seedVariants.js'
 import { PHOTO_CREDITS } from '@amour/common/credits'
 import { describe, expect, it } from 'vitest'
 import { productInputSchema } from '@amour/common'
@@ -40,5 +42,31 @@ describe('demo catalogue', () => {
       expect(product!.images).toEqual(entry.photos.map((p) => p.url))
       expect(entry.photos.every((p) => p.author && p.license && p.source)).toBe(true)
     }
+  })
+})
+
+describe('demo catalogue colours, sizes and stock', () => {
+  it('every product has a valid stock table and no single size', () => {
+    for (const p of catalog) {
+      expect(p.skus?.length, p.name).toBeGreaterThan(0)
+      expect(p.size, p.name).toBeUndefined()
+      expect(variantIssue(p), p.name).toBeNull()
+    }
+  })
+
+  it('every colour has a size in stock, and some sizes are sold out for realism', () => {
+    for (const p of catalog)
+      for (const c of p.colors ?? [])
+        expect(
+          p.skus!.some((s) => s.color === c.name && s.stock > 0),
+          `${p.name} / ${c.name}`,
+        ).toBe(true)
+    const all = catalog.flatMap((p) => p.skus ?? [])
+    expect(all.some((s) => s.stock === 0)).toBe(true)
+    expect(all.some((s) => s.stock > 0 && s.stock <= 3)).toBe(true)
+  })
+
+  it('is deterministic', () => {
+    expect(variantsFor('linen-dress')).toEqual(variantsFor('linen-dress'))
   })
 })

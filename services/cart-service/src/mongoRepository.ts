@@ -7,6 +7,8 @@ export class MongoCartRepository implements CartRepository {
     const doc = await CartModel.findOne({ userId }).lean<{ items: CartItem[] }>()
     return (doc?.items ?? []).map((i) => ({
       productId: i.productId,
+      ...(i.color !== undefined && { color: i.color }),
+      ...(i.size !== undefined && { size: i.size }),
       quantity: i.quantity,
     }))
   }

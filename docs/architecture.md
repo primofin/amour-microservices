@@ -63,8 +63,8 @@ sequenceDiagram
 |---|---|---|
 | `apps/web` | React 19 + Vite SPA: hero/rails/tiles home, filterable catalogue, product page, bag (guest + server + merge), auth, profile, admin; restyled editorial look (tokens in `src/styles/abstracts/_variables.scss`, copy in `src/lib/config.ts`) | `localStorage` guest cart (ids + quantities) |
 | `user-service` | register, login, Google OAuth, profile, password reset | `user_db.users` |
-| `product-service` | catalogue, text search, sorting (newest / top sales / price), discount, rating and sold fields, admin CRUD | `product_db.products` |
-| `cart-service` | per-user cart, merge, populated via product-service | `cart_db.carts` (TTL 90 days idle) |
+| `product-service` | catalogue, text search, sorting (newest / top sales / price), discount, rating and sold fields, colours and a stock table (sku), admin CRUD | `product_db.products` |
+| `cart-service` | per-user cart (lines per product, colour and size), merge, stock checks, populated via product-service | `cart_db.carts` (TTL 90 days idle) |
 | `notification-service` | email over SMTP; SMS behind an interface (stub) | none |
 | `packages/common` | JWT auth middleware, errors, logger, env helper, zod schemas (also used by the web forms) | |
 
@@ -99,6 +99,7 @@ Production: `docker compose -f docker-compose.yml pull && docker compose -f dock
 - The ELK overlay disables Elasticsearch security and binds to localhost: development only.
 - Production images run as a non-root user and have health checks; secrets come only from `.env`.
 - Known limitation: cart updates are read-modify-write without optimistic locking (concurrent edits of one user's cart: last write wins).
+- Known limitation: stock is checked, not reserved. Two shoppers can both put the last unit in their bags; there is no decrement until an order service exists, and the checks run again when that service reserves stock.
 - The seed service only exists in the dev override (it needs `tsx`); in production create admins through `ADMIN_EMAILS` + Google, or run the seed from the dev image.
 
 ## Next steps (out of scope for now)

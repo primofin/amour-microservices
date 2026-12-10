@@ -237,3 +237,97 @@ describe('reads', () => {
     expect(new Date(b.date).getTime()).toBeGreaterThan(new Date(a.date).getTime())
   })
 })
+
+describe('colours, sizes and stock', () => {
+  const base = Object.fromEntries(Object.entries(valid).filter(([k]) => k !== 'size'))
+  const colors = [
+    { name: 'Black', hex: '#111111' },
+    { name: 'Sand', hex: '#d8c3a5', images: ['https://img/sand.jpg'] },
+  ]
+  const skus = [
+    { color: 'Black', size: 'S', stock: 3 },
+    { color: 'Black', size: 'M', stock: 0 },
+    { color: 'Sand', size: 'S', stock: 5 },
+  ]
+  const patch = (id: string, body: object) =>
+    request(app)
+      .patch(`/api/v1/products/${id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send(body)
+
+  it('creates a product with colours and a stock table, and no single size', async () => {
+    const res = await create({ ...base, colors, skus }).expect(201)
+    expect(res.body.skus).toEqual(skus)
+    expect(res.body.colors).toEqual(colors)
+    expect(res.body.size).toBeUndefined()
+    const got = (await request(app).get(`/api/v1/products/${res.body._id}`)).body
+    expect(got.skus).toHaveLength(3)
+  })
+
+  it('still needs a size when there is no stock table', async () => {
+    await create(base).expect(400)
+    await create({ ...base, colors }).expect(400) // colours alone are meaningless
+  })
+
+  it.each([
+    ['an unknown colour', [{ color: 'Red', size: 'S', stock: 1 }]],
+    ['a missing colour', [{ size: 'S', stock: 1 }]],
+    [
+      'a repeated combination',
+      [
+        { color: 'Black', size: 'S', stock: 1 },
+        { color: 'black', size: 's', stock: 2 },
+        { color: 'Sand', size: 'S', stock: 1 },
+      ],
+    ],
+    ['a colour without sizes', [{ color: 'Black', size: 'S', stock: 1 }]],
+    ['negative stock', [{ color: 'Black', size: 'S', stock: -1 }, ...skus.slice(2)]],
+    ['fractional stock', [{ color: 'Black', size: 'S', stock: 1.5 }, ...skus.slice(2)]],
+  ])('rejects %s', async (_name, badSkus) => {
+    await create({ ...base, colors, skus: badSkus }).expect(400)
+  })
+
+  it('rejects a stock table that names colours the product does not have', async () => {
+    await create({ ...base, skus: [{ color: 'Black', size: 'S', stock: 1 }] }).expect(400)
+  })
+
+  it('accepts sizes without colours', async () => {
+    await create({
+      ...base,
+      skus: [
+        { size: '40', stock: 2 },
+        { size: '41', stock: 0 },
+      ],
+    }).expect(201)
+  })
+
+  it('updates stock, and checks the merged result on patch', async () => {
+    const id = (await create({ ...base, colors, skus }).expect(201)).body._id
+    const newSkus = skus.map((s) => ({ ...s, stock: s.stock + 10 }))
+    const ok = await patch(id, { skus: newSkus }).expect(200)
+    expect(ok.body.skus.map((s: { stock: number }) => s.stock)).toEqual([13, 10, 15])
+    // dropping a colour while skus still use it is inconsistent
+    await patch(id, { colors: [colors[0]] }).expect(400)
+    // clearing both is fine as long as a size remains
+    await patch(id, { colors: [], skus: [] }).expect(400)
+    const cleared = await patch(id, { colors: [], skus: [], size: 'M' }).expect(200)
+    expect(cleared.body.skus).toBeUndefined()
+    expect(cleared.body.size).toBe('M')
+  })
+
+  it('legacy products keep working with no colours or stock table', async () => {
+    const res = await create().expect(201)
+    expect(res.body.skus).toBeUndefined()
+    expect(res.body.colors).toBeUndefined()
+    expect(res.body.size).toBe('M')
+  })
+
+  it('only admins can change stock', async () => {
+    const id = (await create({ ...base, colors, skus }).expect(201)).body._id
+    await request(app)
+      .patch(`/api/v1/products/${id}`)
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ skus })
+      .expect(403)
+  })
+})

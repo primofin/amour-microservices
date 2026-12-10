@@ -24,8 +24,31 @@ export interface Product {
   description?: string
   category: string
   variants?: string[]
-  size: string | number
+  /** Single size for products without a stock table. */
+  size?: string | number
+  colors?: Color[]
+  /** Stock per colour and size. Absent = no stock tracking. */
+  skus?: Sku[]
   date?: string
+}
+
+export interface Color {
+  name: string
+  hex: string
+  images?: string[]
+}
+
+export interface Sku {
+  color?: string
+  size: string
+  stock: number
+}
+
+/** Identifies one cart line: a product, plus colour and size when it has a stock table. */
+export interface LineRef {
+  productId: string
+  color?: string
+  size?: string
 }
 
 export type ProductInput = Omit<Product, '_id' | 'date'>
@@ -45,6 +68,10 @@ export interface ProductPage {
 export interface CartLine {
   product: Product
   quantity: number
+  color?: string
+  size?: string
+  /** Units available for this colour and size; null/absent when not tracked. */
+  stock?: number | null
 }
 
 export interface ServerCart {
@@ -53,7 +80,6 @@ export interface ServerCart {
   subtotal: number
 }
 
-export interface GuestItem {
-  productId: string
+export interface GuestItem extends LineRef {
   quantity: number
 }

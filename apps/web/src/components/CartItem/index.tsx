@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import type { CartLine } from '../../api/types'
 import { discountPercent, formatPrice, productSubtitle } from '../../lib/format'
+import { lineStockWarning, variantLabel } from '../../lib/variants'
 import './cartItem.scss'
 
 interface Props {
@@ -12,6 +13,9 @@ interface Props {
 
 export default function CartItem({ line, onIncrease, onDecrease, onRemove }: Props) {
   const { product, quantity } = line
+  const stock = line.stock ?? null
+  const atMax = stock !== null && quantity >= stock
+  const warning = lineStockWarning(quantity, stock)
   const discounted = discountPercent(product.price, product.originalPrice) !== null
   return (
     <div className="cart-item__wrapper">
@@ -23,6 +27,9 @@ export default function CartItem({ line, onIncrease, onDecrease, onRemove }: Pro
           {product.name}
         </Link>
         <p className="cart-item__sub">{productSubtitle(product)}</p>
+        {(line.color !== undefined || line.size !== undefined) && (
+          <p className="cart-item__variant">{variantLabel(line)}</p>
+        )}
         <p className="cart-item__unit">
           {formatPrice(product.price)}
           {discounted && product.originalPrice !== undefined && (
@@ -46,6 +53,7 @@ export default function CartItem({ line, onIncrease, onDecrease, onRemove }: Pro
               type="button"
               className="cart-item__util__add"
               aria-label={`Increase quantity of ${product.name}`}
+              disabled={atMax}
               onClick={onIncrease}
             >
               +
@@ -60,6 +68,11 @@ export default function CartItem({ line, onIncrease, onDecrease, onRemove }: Pro
             Remove
           </button>
         </div>
+        {warning && (
+          <p className="cart-item__stock" role="status">
+            {warning}
+          </p>
+        )}
       </div>
       <div className="cart-item__price">{formatPrice(product.price * quantity)}</div>
     </div>

@@ -48,3 +48,16 @@ describe('mergeGuestCart', () => {
     ])
   })
 })
+
+describe('mergeGuestCart with variants', () => {
+  it('sends colour and size with every guest line', async () => {
+    const { calls } = mockFetch({ 'POST /api/v1/cart/merge': () => json(serverCart) })
+    useCartStore
+      .getState()
+      .add({ productId: product(1)._id, color: 'Black', size: 'M' }, 2)
+    await mergeGuestCart(new QueryClient())
+    expect(calls[0]?.body).toEqual({
+      items: [{ productId: product(1)._id, color: 'Black', size: 'M', quantity: 2 }],
+    })
+  })
+})

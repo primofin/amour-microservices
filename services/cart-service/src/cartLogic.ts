@@ -1,41 +1,63 @@
-import type { CartItem } from './types.js'
+import type { CartItem, LineRef } from './types.js'
 
 export const MAX_QUANTITY = 99
 
 const clamp = (n: number) => Math.min(Math.max(n, 0), MAX_QUANTITY)
 
-/** Pure functions: ids are compared as strings only, quantities are capped, nothing mutates its input. */
+/** A bare product id means "the line without colour or size". */
+const ref = (r: string | LineRef): LineRef =>
+  typeof r === 'string' ? { productId: r } : r
 
-export function addItem(items: CartItem[], productId: string, quantity = 1): CartItem[] {
+/** Lines are identified by product, colour and size, compared as plain strings. */
+export const sameLine = (a: LineRef, b: LineRef): boolean =>
+  a.productId === b.productId && a.color === b.color && a.size === b.size
+
+const lineOf = (r: LineRef, quantity: number): CartItem => ({
+  productId: r.productId,
+  ...(r.color !== undefined && { color: r.color }),
+  ...(r.size !== undefined && { size: r.size }),
+  quantity,
+})
+
+/** Pure functions: nothing mutates its input, quantities are capped. */
+
+export function addItem(
+  items: CartItem[],
+  to: string | LineRef,
+  quantity = 1,
+): CartItem[] {
+  const r = ref(to)
   return setQuantity(
     items,
-    productId,
-    (items.find((i) => i.productId === productId)?.quantity ?? 0) + quantity,
+    r,
+    (items.find((i) => sameLine(i, r))?.quantity ?? 0) + quantity,
   )
 }
 
 /** quantity <= 0 removes the line. */
 export function setQuantity(
   items: CartItem[],
-  productId: string,
+  to: string | LineRef,
   quantity: number,
 ): CartItem[] {
+  const r = ref(to)
   const q = clamp(quantity)
-  const rest = items.filter((i) => i.productId !== productId)
+  const rest = items.filter((i) => !sameLine(i, r))
   if (q === 0) return rest
-  const existing = items.findIndex((i) => i.productId === productId)
-  if (existing === -1) return [...rest, { productId, quantity: q }]
-  return items.map((i) => (i.productId === productId ? { productId, quantity: q } : i))
+  if (!items.some((i) => sameLine(i, r))) return [...rest, lineOf(r, q)]
+  return items.map((i) => (sameLine(i, r) ? lineOf(r, q) : i))
 }
 
-export function removeItem(items: CartItem[], productId: string): CartItem[] {
-  return items.filter((i) => i.productId !== productId)
+export function removeItem(items: CartItem[], from: string | LineRef): CartItem[] {
+  const r = ref(from)
+  return items.filter((i) => !sameLine(i, r))
 }
 
-/** Guest items are added on top of the server cart: quantities for the same product are summed (capped). */
+/** Guest items are added on top of the server cart: quantities for the same line are summed (capped). */
 export function mergeCarts(server: CartItem[], guest: CartItem[]): CartItem[] {
-  return guest.reduce((acc, g) => addItem(acc, g.productId, g.quantity), server)
+  return guest.reduce((acc, g) => addItem(acc, g, g.quantity), server)
 }
 
+/** Drops every line of the given products. */
 export const dropProducts = (items: CartItem[], missing: Set<string>): CartItem[] =>
   items.filter((i) => !missing.has(i.productId))

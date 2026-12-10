@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { GuestItem } from '../api/types'
+import type { GuestItem, LineRef } from '../api/types'
 import { addItem, removeItem, setQuantity } from '../lib/cartLogic'
 
 export const CART_STORAGE_KEY = 'amour-cart'
@@ -28,11 +28,11 @@ export function migrateLegacyCart(storage: Storage = localStorage): void {
 }
 
 interface CartState {
-  /** Guest cart: ids and quantities only. Prices and details are fetched when displayed. */
+  /** Guest cart: ids, colour/size and quantities only. Prices and details are fetched when displayed. */
   items: GuestItem[]
-  add: (productId: string, quantity?: number) => void
-  setQuantity: (productId: string, quantity: number) => void
-  remove: (productId: string) => void
+  add: (line: string | LineRef, quantity?: number) => void
+  setQuantity: (line: string | LineRef, quantity: number) => void
+  remove: (line: string | LineRef) => void
   removeMany: (productIds: string[]) => void
   clear: () => void
 }
@@ -43,11 +43,11 @@ export const useCartStore = create<CartState>()(
   persist(
     (set) => ({
       items: [],
-      add: (productId, quantity = 1) =>
-        set((s) => ({ items: addItem(s.items, productId, quantity) })),
-      setQuantity: (productId, quantity) =>
-        set((s) => ({ items: setQuantity(s.items, productId, quantity) })),
-      remove: (productId) => set((s) => ({ items: removeItem(s.items, productId) })),
+      add: (line, quantity = 1) =>
+        set((s) => ({ items: addItem(s.items, line, quantity) })),
+      setQuantity: (line, quantity) =>
+        set((s) => ({ items: setQuantity(s.items, line, quantity) })),
+      remove: (line) => set((s) => ({ items: removeItem(s.items, line) })),
       removeMany: (ids) =>
         set((s) => ({ items: s.items.filter((i) => !ids.includes(i.productId)) })),
       clear: () => set({ items: [] }),

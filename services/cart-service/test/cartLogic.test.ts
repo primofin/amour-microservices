@@ -77,3 +77,46 @@ describe('cart logic', () => {
     })
   })
 })
+
+describe('lines with colour and size', () => {
+  const black = (size: string) => ({ productId: A, color: 'Black', size })
+
+  it('keeps different colours and sizes of one product as separate lines', () => {
+    let items = addItem([], black('S'), 1)
+    items = addItem(items, black('M'), 2)
+    items = addItem(items, { productId: A, color: 'Sand', size: 'S' }, 1)
+    expect(items).toHaveLength(3)
+    expect(
+      addItem(items, black('S'), 2).find((i) => i.size === 'S' && i.color === 'Black'),
+    ).toMatchObject({ quantity: 3 })
+  })
+
+  it('removes only the matching variant line', () => {
+    const items = [
+      { ...black('S'), quantity: 1 },
+      { ...black('M'), quantity: 1 },
+    ]
+    expect(removeItem(items, black('S'))).toEqual([{ ...black('M'), quantity: 1 }])
+    expect(setQuantity(items, black('M'), 0)).toEqual([{ ...black('S'), quantity: 1 }])
+  })
+
+  it('a plain product id never matches a variant line', () => {
+    const items = [{ ...black('S'), quantity: 1 }]
+    expect(removeItem(items, A)).toEqual(items)
+    expect(addItem(items, A)).toHaveLength(2)
+  })
+
+  it('mergeCarts sums matching variant lines', () => {
+    const merged = mergeCarts(
+      [{ ...black('S'), quantity: 1 }],
+      [
+        { ...black('S'), quantity: 2 },
+        { ...black('M'), quantity: 1 },
+      ],
+    )
+    expect(merged.map((i) => [i.size, i.quantity])).toEqual([
+      ['S', 3],
+      ['M', 1],
+    ])
+  })
+})
