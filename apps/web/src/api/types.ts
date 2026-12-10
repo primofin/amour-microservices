@@ -83,3 +83,48 @@ export interface ServerCart {
 export interface GuestItem extends LineRef {
   quantity: number
 }
+
+export type OrderStatus = 'pending' | 'paid' | 'cancelled'
+
+export interface OrderLine {
+  productId: string
+  name: string
+  image?: string
+  color?: string
+  size?: string
+  /** Euro cents at the time of the order. */
+  unitCents: number
+  quantity: number
+}
+
+export interface Shipping {
+  fullName: string
+  line1: string
+  line2?: string
+  city: string
+  postalCode: string
+  country: string
+}
+
+export interface Order {
+  _id: string
+  number: string
+  userId: string
+  status: OrderStatus
+  lines: OrderLine[]
+  subtotalCents: number
+  vatCents: number
+  totalCents: number
+  currency: 'eur'
+  shipping: Shipping
+  createdAt: string
+  paidAt?: string
+  cancelledAt?: string
+}
+
+export interface OrderPage {
+  items: Order[]
+  total: number
+  page: number
+  limit: number
+}

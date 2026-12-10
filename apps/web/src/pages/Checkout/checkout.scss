@@ -1,0 +1,61 @@
+@use '../../styles/abstracts/variables' as *;
+@use '../../styles/abstracts/mixins' as *;
+
+.checkout {
+  padding-top: 40px;
+  padding-bottom: 64px;
+
+  &__title {
+    @include display(48px);
+    margin-bottom: 28px;
+  }
+  &__layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: 48px;
+    align-items: start;
+
+    @include responsive(small-device) {
+      grid-template-columns: 1fr;
+    }
+  }
+  &__heading {
+    @include display(24px);
+    margin-bottom: 8px;
+  }
+  &__form {
+    width: 100%;
+    max-width: none;
+  }
+  &__pay {
+    width: 100%;
+    margin-top: 20px;
+    min-height: 54px;
+  }
+  &__note {
+    margin-top: 12px;
+    color: $muted;
+    font-size: 14px;
+  }
+  &__lines {
+    margin: 18px 0 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 8px 0;
+      border-bottom: 1px solid $border;
+    }
+    small {
+      color: $muted;
+    }
+  }
+  &__edit {
+    display: inline-block;
+    margin-top: 16px;
+    color: $muted;
+  }
+}

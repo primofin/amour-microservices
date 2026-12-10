@@ -14,6 +14,9 @@ import ResetPassword from './pages/ResetPassword'
 const AddProduct = lazy(() => import('./pages/AddProduct'))
 const UpdateProduct = lazy(() => import('./pages/UpdateProduct'))
 const UserProfile = lazy(() => import('./pages/UserProfile'))
+const Checkout = lazy(() => import('./pages/Checkout'))
+const CheckoutResult = lazy(() => import('./pages/CheckoutResult'))
+const Orders = lazy(() => import('./pages/Orders'))
 
 export default function AppRoutes() {
   return (
@@ -29,6 +32,46 @@ export default function AppRoutes() {
         <Route path="/auth/forgot-password" element={<ForgotPassword />} />
         <Route path="/auth/reset-password/:token" element={<ResetPassword />} />
         <Route path="/checkout/cart" element={<Cart />} />
+        <Route
+          path="/checkout"
+          element={
+            <RequireAuth>
+              <Checkout />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/checkout/success"
+          element={
+            <RequireAuth>
+              <CheckoutResult outcome="success" />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/checkout/cancel"
+          element={
+            <RequireAuth>
+              <CheckoutResult outcome="cancel" />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/orders"
+          element={
+            <RequireAuth>
+              <Orders />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/admin/orders"
+          element={
+            <RequireAuth admin>
+              <Orders all />
+            </RequireAuth>
+          }
+        />
         <Route path="/products/:productId" element={<Product />} />
         <Route
           path="/products/update/:productId"

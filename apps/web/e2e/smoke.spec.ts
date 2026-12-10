@@ -90,7 +90,7 @@ test('admin can create, edit and delete a product; a normal user cannot reach ad
   await page.getByLabel('Password', { exact: true }).fill(password!)
   await page.getByRole('button', { name: /log in to amour/i }).click()
   await expect(page).toHaveURL('/') // signed in
-  await page.getByRole('link', { name: /bag/i }).waitFor()
+  await cartCount(page).waitFor()
   await page.goto('/admin/addnewproduct')
 
   const name = `E2E coat ${suffix}`
@@ -186,6 +186,64 @@ test('admin sets colours, sizes and stock; the shopper cannot order more than th
   await page.getByRole('button', { name: /delete this product/i }).click()
   await page.getByRole('button', { name: /confirm: delete permanently/i }).click()
   await expect(page).toHaveURL('/')
+})
+
+test('a shopper fills in the address and is sent to payment (or told payments are off)', async ({
+  page,
+  request,
+}) => {
+  const buyer = {
+    username: `e2e_buyer_${suffix}`,
+    email: `e2ebuyer${suffix}@example.com`,
+    password: 'a-long-password-1',
+  }
+  expect((await request.post('/api/v1/auth/register', { data: buyer })).status()).toBe(
+    201,
+  )
+
+  // checkout is for signed-in users: a guest is sent to log in and comes back
+  await page.goto('/checkout')
+  await expect(page).toHaveURL(/\/auth/)
+  await page.getByLabel('Username or email').fill(buyer.username)
+  await page.getByLabel('Password', { exact: true }).fill(buyer.password)
+  await page.getByRole('button', { name: /log in to amour/i }).click()
+  await expect(page).toHaveURL(/\/checkout$/)
+  // an empty bag has nothing to pay
+  await expect(page.getByText(/your bag is empty/i)).toBeVisible()
+
+  await page.goto('/')
+  await page.locator('.product__wrapper a').first().click()
+  await page.locator('.pdp__sizes input:not(:disabled)').first().check()
+  await page.getByRole('button', { name: /add to bag/i }).click()
+  await expect(cartCount(page)).toHaveText('1')
+
+  await page.getByRole('link', { name: /bag/i }).click()
+  await page.getByRole('link', { name: 'Checkout' }).click()
+  await expect(page).toHaveURL(/\/checkout$/)
+
+  // address is validated first
+  await page.getByRole('button', { name: /^pay/i }).click()
+  await expect(page.getByRole('alert').first()).toBeVisible()
+
+  await page.getByLabel('Full name').fill('E2E Buyer')
+  await page.getByLabel('Address', { exact: true }).fill('1 Test Street')
+  await page.getByLabel('Postal code').fill('00100')
+  await page.getByLabel('City').fill('Helsinki')
+  await page.getByRole('button', { name: /^pay/i }).click()
+
+  // no Stripe key in the dev stack: told so, and the bag is kept. With a key: Stripe's page.
+  await expect
+    .poll(
+      async () =>
+        page.url().includes('checkout.stripe.com') ||
+        (await page.getByText(/payments are not set up/i).isVisible()),
+      { timeout: 15_000 },
+    )
+    .toBe(true)
+  if (!page.url().includes('stripe.com')) {
+    await page.goto('/checkout/cart')
+    await expect(page.getByText('1 QTY')).toBeVisible()
+  }
 })
 
 test('a signed-out visitor is redirected away from admin pages', async ({ page }) => {

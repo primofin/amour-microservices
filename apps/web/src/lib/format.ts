@@ -6,6 +6,9 @@ const money = new Intl.NumberFormat('en-IE', {
 /** "€59.90". One place so cards, product page, cart and checkout always agree. */
 export const formatPrice = (n: number): string => money.format(n)
 
+/** Order amounts are stored as integer euro cents. */
+export const formatCents = (cents: number): string => formatPrice(cents / 100)
+
 /** Whole-number percent off, or null when there is no real discount. */
 export function discountPercent(price: number, originalPrice?: number): number | null {
   if (originalPrice === undefined || !(originalPrice > price) || originalPrice <= 0)

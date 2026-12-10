@@ -1,0 +1,64 @@
+@use '../../styles/abstracts/variables' as *;
+
+.orders {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  width: 100%;
+
+  &__item {
+    border-bottom: 1px solid $border;
+
+    summary {
+      display: grid;
+      grid-template-columns: 1.4fr auto 1.4fr auto;
+      gap: 12px;
+      align-items: center;
+      padding: 14px 0;
+      cursor: pointer;
+    }
+  }
+  &__number {
+    font-weight: 600;
+  }
+  &__total {
+    text-align: right;
+    font-weight: 600;
+  }
+  &__status {
+    padding: 2px 10px;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    background: $surface-muted;
+
+    &--paid {
+      background: $ink;
+      color: #fff;
+    }
+    &--cancelled {
+      color: $muted;
+      text-decoration: line-through;
+    }
+  }
+  &__lines {
+    margin: 0;
+    padding: 0 0 8px;
+    list-style: none;
+
+    li {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 4px 0;
+    }
+    small {
+      color: $muted;
+    }
+  }
+  &__ship {
+    margin: 0 0 14px;
+    color: $muted;
+    font-size: 14px;
+  }
+}

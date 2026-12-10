@@ -29,8 +29,15 @@ export default function UserAccountNavigation() {
             </NavLink>
           </li>
         )}
+        {user?.isAdmin && (
+          <li className="account__navigation__item">
+            <NavLink to="/admin/orders" className={active}>
+              All orders
+            </NavLink>
+          </li>
+        )}
         <li className="account__navigation__item">
-          <NavLink to="#" className="account__navigation__link">
+          <NavLink to="/orders" className={active}>
             my orders
           </NavLink>
         </li>

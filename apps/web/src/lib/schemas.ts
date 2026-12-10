@@ -6,6 +6,7 @@ import {
   loginSchema,
   registerSchema,
   resetPasswordSchema,
+  shippingSchema,
 } from '@amour/common/schemas'
 import type { ProductInput, ProductPatch } from '../api/types'
 
@@ -243,3 +244,6 @@ export function fromProduct(p: ProductInput): ProductForm {
 
 export const emptyToUndefined = (v: string): string | undefined =>
   v === '' ? undefined : v
+
+export { shippingSchema }
+export type ShippingForm = z.input<typeof shippingSchema>

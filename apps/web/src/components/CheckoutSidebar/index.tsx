@@ -31,7 +31,7 @@ export default function CheckoutSidebar({
           <dd>{formatPrice(withVat)}</dd>
         </div>
       </dl>
-      <Link to="#" className="btn btn--primary summary__link">
+      <Link to="/checkout" className="btn btn--primary summary__link">
         Checkout
       </Link>
     </aside>
