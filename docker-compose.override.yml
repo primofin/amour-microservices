@@ -112,6 +112,11 @@ services:
     profiles: [tools]
     restart: 'no'
     networks: [internal]
+    # seed scripts live in the services' src: mount them so edits apply without rebuilding the image
+    volumes:
+      - ./packages/common/src:/app/packages/common/src
+      - ./services/product-service/src:/app/services/product-service/src
+      - ./services/user-service/src:/app/services/user-service/src
     depends_on:
       mongo: { condition: service_healthy }
     command:
