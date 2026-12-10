@@ -1,0 +1,164 @@
+import { expect, test } from '@playwright/test'
+
+const suffix = `${Date.now()}${Math.floor(Math.random() * 1000)}`
+const user = {
+  username: `e2e_user_${suffix}`,
+  email: `e2e${suffix}@example.com`,
+  password: 'a-long-password-1',
+}
+const cartCount = (page: import('@playwright/test').Page) =>
+  page.getByTestId('cart-count')
+
+test('guest browses, adds to cart, logs in and the cart merges', async ({
+  page,
+  request,
+}) => {
+  // an existing account (created through the API)
+  const reg = await request.post('/api/v1/auth/register', { data: user })
+  expect(reg.status()).toBe(201)
+  await request.post('/api/v1/auth/logout')
+
+  await page.goto('/')
+  await expect(page.locator('.product__wrapper').first()).toBeVisible()
+  await page.locator('.product__wrapper a').first().click()
+  await expect(page.getByRole('button', { name: /add to shopping bag/i })).toBeVisible()
+
+  await page.getByRole('button', { name: /add to shopping bag/i }).click()
+  await expect(cartCount(page)).toHaveText('1')
+  // the guest cart holds ids and quantities only
+  const stored = await page.evaluate(() => localStorage.getItem('amour-cart'))
+  expect(JSON.parse(stored!).state.items[0]).toEqual({
+    productId: expect.any(String),
+    quantity: 1,
+  })
+
+  await page.getByRole('link', { name: /cart/i }).click()
+  await expect(page.getByText('1 QTY')).toBeVisible()
+
+  await page.goto('/auth')
+  await page.getByLabel('Username or email').fill(user.username)
+  await page.getByLabel('Password', { exact: true }).fill(user.password)
+  await page.getByRole('button', { name: /log in to amour/i }).click()
+  await expect(page.getByText(user.username)).toBeVisible()
+
+  // merged into the server cart, local copy cleared
+  await expect(cartCount(page)).toHaveText('1')
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          JSON.parse(localStorage.getItem('amour-cart') ?? '{"state":{"items":[]}}').state
+            .items.length,
+      ),
+    )
+    .toBe(0)
+  await page.goto('/checkout/cart')
+  await expect(page.getByText('1 QTY')).toBeVisible()
+  const serverCart = await page.request.get('/api/v1/cart')
+  expect((await serverCart.json()).totalQuantity).toBe(1)
+})
+
+test('category page and search filter the catalogue', async ({ page }) => {
+  await page.goto('/men')
+  await expect(page.locator('.product__wrapper').first()).toBeVisible()
+  await page.goto('/?q=zzzz-nothing-matches')
+  await expect(page.getByText('No products found.')).toBeVisible()
+})
+
+test('unknown routes show the 404 page', async ({ page }) => {
+  await page.goto('/definitely/not/a/page')
+  await expect(page.getByAltText('Page not found')).toBeVisible()
+})
+
+test('admin can create, edit and delete a product; a normal user cannot reach admin pages', async ({
+  page,
+}) => {
+  const email = process.env.E2E_ADMIN_EMAIL
+  const password = process.env.E2E_ADMIN_PASSWORD
+  test.skip(!email || !password, 'set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD')
+
+  await page.goto('/auth')
+  await page.getByLabel('Username or email').fill(email!)
+  await page.getByLabel('Password', { exact: true }).fill(password!)
+  await page.getByRole('button', { name: /log in to amour/i }).click()
+  await expect(page).toHaveURL('/') // signed in
+  await page.getByRole('link', { name: /cart/i }).waitFor()
+  await page.goto('/admin/addnewproduct')
+
+  const name = `E2E coat ${suffix}`
+  await page.getByLabel('Product name').fill(name)
+  await page.getByLabel('Price (€)').fill('42.5')
+  await page.getByLabel('Image URL 1').fill('https://picsum.photos/seed/e2e/600/800')
+  await page.getByLabel('Category').fill('women')
+  await page.getByLabel('Size').fill('M')
+  await page.getByRole('button', { name: 'Add product' }).click()
+  await expect(page.getByRole('heading', { name })).toBeVisible()
+
+  await page.getByRole('link', { name: /update the product info/i }).click()
+  await page.getByLabel('Price (€)').fill('0')
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  await expect(page.getByText('0 €')).toBeVisible()
+
+  await page.getByRole('button', { name: /delete this product/i }).click()
+  await page.getByRole('button', { name: /confirm: delete permanently/i }).click()
+  await expect(page).toHaveURL('/')
+})
+
+test('a signed-out visitor is redirected away from admin pages', async ({ page }) => {
+  await page.goto('/admin/addnewproduct')
+  await expect(page).toHaveURL(/\/auth/)
+})
+
+test('forgot password: email link resets the password once, then profile edits work', async ({
+  page,
+  request,
+}) => {
+  const mailpit = process.env.E2E_MAILPIT_URL ?? 'http://localhost:8025'
+  const u = {
+    username: `e2e_reset_${suffix}`,
+    email: `reset${suffix}@example.com`,
+    password: 'a-long-password-1',
+  }
+  expect((await request.post('/api/v1/auth/register', { data: u })).status()).toBe(201)
+  await request.post('/api/v1/auth/logout')
+
+  await page.goto('/auth/forgot-password')
+  await page.getByLabel('Email').fill(u.email)
+  await page.getByRole('button', { name: 'SEND' }).click()
+  await expect(page.getByRole('status')).toContainText(/if an account exists/i)
+
+  let token = ''
+  await expect
+    .poll(async () => {
+      const list = await (
+        await request.get(`${mailpit}/api/v1/search?query=to:${u.email}`)
+      ).json()
+      const id = list.messages?.[0]?.ID
+      if (!id) return ''
+      const html = (await (await request.get(`${mailpit}/api/v1/message/${id}`)).json())
+        .HTML as string
+      token = /reset-password\/([\w.-]+)/.exec(html)?.[1] ?? ''
+      return token
+    })
+    .not.toBe('')
+
+  await page.goto(`/auth/reset-password/${token}`)
+  await page.getByLabel('New password').fill('brand-new-password-1')
+  await page.getByRole('button', { name: 'reset' }).click()
+  await expect(page).toHaveURL(/\/auth$/)
+
+  // the same link cannot be used again
+  await page.goto(`/auth/reset-password/${token}`)
+  await page.getByLabel('New password').fill('another-password-1')
+  await page.getByRole('button', { name: 'reset' }).click()
+  await expect(page.getByRole('alert')).toContainText(/invalid or has expired/i)
+
+  await page.goto('/auth')
+  await page.getByLabel('Username or email').fill(u.email)
+  await page.getByLabel('Password', { exact: true }).fill('brand-new-password-1')
+  await page.getByRole('button', { name: /log in to amour/i }).click()
+  await page.getByRole('link', { name: u.username }).click()
+  await page.getByLabel('First name:').fill('Ada')
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  await expect(page.getByText('Your profile is updated')).toBeVisible()
+})

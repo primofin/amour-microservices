@@ -139,6 +139,12 @@ services:
     environment:
       <<: *dev-env
       API_PROXY_TARGET: http://traefik:8080
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:5173/']
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 15s
     labels:
       - traefik.http.services.web.loadbalancer.server.port=5173
     volumes:
