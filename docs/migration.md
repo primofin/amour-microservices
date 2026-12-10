@@ -4,7 +4,7 @@ Legacy sources (read-only, in `legacy/`):
 - `legacy/client` = primofin/ecommerce-app-client
 - `legacy/server` = primofin/ecommerce-app-server
 
-Status: **exploration complete, nothing built yet.** This file is updated as phases land.
+Status: **implemented.** Every route and page below is built in the new structure; see `docs/architecture.md` and `docs/api.md`. Notes: the legacy carousel's hot-linked retail images no longer load (403/451/404) and were replaced by placeholders (`apps/web/src/lib/config.ts`); the cart VAT multiplier stays at the legacy 1% (`VITE_VAT_RATE`) until you decide.
 
 ## 1. Server routes (legacy `/api/v1/...`)
 

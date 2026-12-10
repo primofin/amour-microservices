@@ -1,0 +1,41 @@
+# Docker autodiscover: every container is tailed automatically, including replicas started later with
+# --scale. Infrastructure containers are dropped below.
+filebeat.autodiscover:
+  providers:
+    - type: docker
+      templates:
+        - config:
+            - type: filestream
+              id: container-${data.docker.container.id}
+              prospector.scanner.fingerprint.length: 64
+              parsers:
+                - container: ~
+              paths:
+                - /var/lib/docker/containers/${data.docker.container.id}/*.log
+
+processors:
+  - add_docker_metadata: ~
+  # keep application logs, gateway and web; skip the log stack itself, the database and the mail catcher
+  - drop_event:
+      when:
+        regexp:
+          container.name: '(elasticsearch|kibana|filebeat|mongo|mailpit)'
+  # pino writes one JSON object per line: lift it into `app.*` (level, service, req.id, msg, ...)
+  - decode_json_fields:
+      fields: ['message']
+      target: 'app'
+      overwrite_keys: true
+      add_error_key: false
+  - drop_fields:
+      fields: ['agent', 'ecs', 'input', 'log.offset']
+      ignore_missing: true
+
+setup.ilm.enabled: false
+setup.template.name: 'amour-logs'
+setup.template.pattern: 'amour-logs-*'
+
+output.elasticsearch:
+  hosts: ['http://elasticsearch:9200']
+  index: 'amour-logs-%{+yyyy.MM.dd}'
+
+logging.level: warning

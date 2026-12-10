@@ -1,0 +1,70 @@
+# Optional log stack: Elasticsearch + Kibana + Filebeat (Docker autodiscover).
+#   docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.logging.yml up -d
+# Services already log JSON (pino) to stdout, so nothing in them changes. Filebeat decodes each line and
+# indexes it into amour-logs-YYYY.MM.DD; search by `service`, `level` or the propagated `req.id` (x-request-id).
+# DEV ONLY as written: Elasticsearch security is off and ports are bound to localhost.
+
+x-json-logs:
+  &json-logs # Filebeat reads Docker's json-file logs. (Docker Desktop defaults to the unreadable `local` driver.)
+  driver: json-file
+  options: { max-size: 10m, max-file: '3' }
+
+services:
+  traefik:
+    logging: *json-logs
+  web:
+    logging: *json-logs
+  user-service:
+    logging: *json-logs
+  product-service:
+    logging: *json-logs
+  cart-service:
+    logging: *json-logs
+  notification-service:
+    logging: *json-logs
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.2.0
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: 'false'
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    ports:
+      - '127.0.0.1:9200:9200'
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ['CMD-SHELL', 'curl -fs http://localhost:9200/_cluster/health || exit 1']
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    networks: [internal]
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:9.2.0
+    restart: unless-stopped
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+    ports:
+      - '127.0.0.1:5601:5601'
+    depends_on:
+      elasticsearch: { condition: service_healthy }
+    networks: [internal]
+
+  filebeat:
+    image: docker.elastic.co/beats/filebeat:9.2.0
+    restart: unless-stopped
+    user: root
+    command: ['filebeat', '-e', '--strict.perms=false']
+    volumes:
+      - ./infra/elk/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on:
+      elasticsearch: { condition: service_healthy }
+    networks: [internal]
+
+volumes:
+  es-data:
