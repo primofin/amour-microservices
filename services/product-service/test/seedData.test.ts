@@ -1,3 +1,4 @@
+import { PHOTO_CREDITS } from '@amour/common/credits'
 import { describe, expect, it } from 'vitest'
 import { productInputSchema } from '@amour/common'
 import { catalog, kids, men, women } from '../src/seedData.js'
@@ -25,10 +26,19 @@ describe('demo catalogue', () => {
     expect(discounted.length).toBeLessThan(catalog.length) // not everything is on sale
     expect(catalog.every((p) => p.rating !== undefined && p.rating <= 5)).toBe(true)
     expect(catalog.every((p) => (p.sold ?? 0) > 0)).toBe(true)
-    expect(catalog.every((p) => p.images.length >= 2)).toBe(true)
+    expect(catalog.every((p) => p.images.length >= 1)).toBe(true)
   })
 
   it('interleaves categories so the first screen is not a single category', () => {
     expect(catalog.slice(0, 3).map((p) => p.category)).toEqual(['women', 'men', 'kids'])
+  })
+
+  it('every credited product exists and uses exactly its credited photo URLs', () => {
+    for (const entry of Object.values(PHOTO_CREDITS)) {
+      const product = catalog.find((p) => p.name === entry.product)
+      expect(product, entry.product).toBeDefined()
+      expect(product!.images).toEqual(entry.photos.map((p) => p.url))
+      expect(entry.photos.every((p) => p.author && p.license && p.source)).toBe(true)
+    }
   })
 })

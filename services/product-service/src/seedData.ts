@@ -1,11 +1,18 @@
+import { PHOTO_CREDITS } from '@amour/common/credits'
 import type { ProductInput } from './types.js'
 
 /**
  * Demo catalogue for development. Names are the idempotency key (see seed.ts), so renaming an entry
- * adds a new product instead of updating the old one. Photos are neutral placeholders (picsum.photos,
- * stable per seed): they are not pictures of the clothes, replace them with real assets for a real shop.
+ * adds a new product instead of updating the old one. Products listed in PHOTO_CREDITS use real
+ * photos; the rest use neutral placeholders (picsum.photos), which are not pictures of the clothes.
  */
+
+/** Real photos (see PHOTO_CREDITS) when we have them, placeholders otherwise. */
+export const realPhotos = (slug: string): string[] | undefined =>
+  PHOTO_CREDITS[slug]?.photos.map((p) => p.url)
+
 const photos = (slug: string, n = 3): string[] =>
+  realPhotos(slug) ??
   Array.from(
     { length: n },
     (_, i) => `https://picsum.photos/seed/amour-${slug}-${i + 1}/800/800`,

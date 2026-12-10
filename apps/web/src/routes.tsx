@@ -3,6 +3,7 @@ import { Route, Routes } from 'react-router'
 import RequireAuth from './components/RequireAuth'
 import Auth from './pages/Auth'
 import Cart from './pages/Cart'
+import Credits from './pages/Credits'
 import ForgotPassword from './pages/ForgotPassword'
 import Home from './pages/Home'
 import NoMatch from './pages/NoMatch'
@@ -23,6 +24,7 @@ export default function AppRoutes() {
         <Route path="/women" element={<Home title="WOMEN" category="women" />} />
         <Route path="/men" element={<Home title="MEN" category="men" />} />
         <Route path="/kids" element={<Home title="KIDS" category="kids" />} />
+        <Route path="/credits" element={<Credits />} />
         <Route path="/auth" element={<Auth />} />
         <Route path="/auth/forgot-password" element={<ForgotPassword />} />
         <Route path="/auth/reset-password/:token" element={<ResetPassword />} />

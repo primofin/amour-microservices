@@ -26,7 +26,7 @@ docs/                      architecture.md (diagrams), api.md, migration.md (leg
 
 **Platform**: Traefik gateway, one MongoDB database per service, OpenAPI docs at `/api/docs`, optional ELK logging overlay (`docker-compose.logging.yml`), CI to GHCR.
 
-Hero copy, hero/tile images and the announcement text are placeholders in `apps/web/src/lib/config.ts`. Seeded product photos are random picsum images.
+Hero copy, hero/tile images and the announcement text are placeholders in `apps/web/src/lib/config.ts`. 17 of the 36 seeded products use real photos from Wikimedia Commons (free licences, credited at `/credits` and in `packages/common/src/photoCredits.ts`); the rest still use random picsum placeholders. `docker compose run --rm seed` swaps real photos into products that still show a placeholder, and never overwrites photos edited in the admin UI.
 
 ## Quick start
 

@@ -12,6 +12,10 @@
       "types": "./dist/schemas.d.ts",
       "default": "./dist/schemas.js"
     },
+    "./credits": {
+      "types": "./dist/photoCredits.d.ts",
+      "default": "./dist/photoCredits.js"
+    },
     "./openapi": {
       "types": "./dist/openapi.d.ts",
       "default": "./dist/openapi.js"

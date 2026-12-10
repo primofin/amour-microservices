@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faFacebook, faInstagram, faLinkedinIn } from '@fortawesome/free-brands-svg-icons'
 import './footer.scss'
@@ -7,7 +8,8 @@ const Footer = () => (
     <div className="container footer__inner">
       <p className="footer__brand">AMOUR</p>
       <p className="footer__legal">
-        FINLAND · © {new Date().getFullYear()} AMOUR <small>All rights reserved</small>
+        FINLAND · © {new Date().getFullYear()} AMOUR <small>All rights reserved</small> ·{' '}
+        <Link to="/credits">Photo credits</Link>
       </p>
       <ul className="footer__menu">
         <li>
