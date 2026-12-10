@@ -11,39 +11,48 @@ export default function Cart() {
 
   return (
     <Page title="SHOPPING CART" className="cart__wrapper" footer={false}>
-      {cart.isLoading && <p role="status">Loading…</p>}
-      {cart.error != null && (
-        <p role="alert">Could not update your cart. Please try again.</p>
-      )}
-      {empty && (
-        <div className="cart__empty__wrapper">
-          <EmptyCart />
-        </div>
-      )}
-      {cart.lines.length > 0 && (
-        <div className="cart__content__wrapper">
-          <div className="cart__list">
-            <h1>
-              Cart <small>{cart.totalQuantity} QTY</small>
+      <main className="container cart__main">
+        {cart.isLoading && <p role="status">Loading…</p>}
+        {cart.error != null && (
+          <p role="alert">Could not update your cart. Please try again.</p>
+        )}
+        {empty && (
+          <div className="cart__empty__wrapper">
+            <EmptyCart />
+          </div>
+        )}
+        {cart.lines.length > 0 && (
+          <>
+            <h1 className="cart__title">
+              Shopping cart <small>{cart.totalQuantity} QTY</small>
             </h1>
-            <p>
-              ! Do not delay with the purchase, adding items to the cart does not mean
-              their reservation.
+            <p className="cart__notice">
+              Do not delay with the purchase, adding items to the cart does not mean their
+              reservation.
             </p>
-            {cart.lines.map((line) => (
-              <CartItem
-                key={line.product._id}
-                line={line}
-                onIncrease={() => cart.add(line.product._id)}
-                onDecrease={() => cart.setQuantity(line.product._id, line.quantity - 1)}
-                onRemove={() => cart.remove(line.product._id)}
-              />
-            ))}
-          </div>
-          <div className="cart__checkout-wrapper">
-            <CheckoutSidebar totalPrice={cart.subtotal} />
-          </div>
-        </div>
+            <div className="cart__columns" aria-hidden="true">
+              <span>Product</span>
+              <span>Unit price</span>
+              <span>Quantity</span>
+              <span>Total</span>
+              <span />
+            </div>
+            <div className="cart__list">
+              {cart.lines.map((line) => (
+                <CartItem
+                  key={line.product._id}
+                  line={line}
+                  onIncrease={() => cart.add(line.product._id)}
+                  onDecrease={() => cart.setQuantity(line.product._id, line.quantity - 1)}
+                  onRemove={() => cart.remove(line.product._id)}
+                />
+              ))}
+            </div>
+          </>
+        )}
+      </main>
+      {cart.lines.length > 0 && (
+        <CheckoutSidebar totalPrice={cart.subtotal} totalQuantity={cart.totalQuantity} />
       )}
     </Page>
   )

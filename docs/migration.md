@@ -102,3 +102,7 @@ Additional defects found (new, all addressed by the new design):
 3. Lowercase all emails (`db.users.updateMany({}, [{$set:{email:{$toLower:"$email"}}}])`); the new service looks users up by lowercased email. Field names are unchanged, so no transform is required for login (bcrypt `$2b$` hashes work with bcryptjs). `users.itemsInCart`, `users.resetPasswordToken` and `products.orderBy` become unused fields; drop with `$unset` if wanted. Carts are **not** migrated (they are short-lived); users start with empty server carts.
 4. Existing admins: put their emails in `ADMIN_EMAILS` and run `npm run seed:admins`; the `isAdmin` flag in restored data is honoured as-is.
 5. Indexes (text index on products, unique indexes on users) are created by the services on first start; if restored duplicates exist the unique-index build will fail loudly, and the doc will list the query to find them.
+
+## 5. Storefront redesign (marketplace look)
+
+After the migration the storefront was restyled to a marketplace layout and products gained three optional fields: `originalPrice` (discount display), `rating` and `sold`. They are additive: restored legacy documents keep working (no discount, no rating, `sold` reads as 0), so the restore steps above are unchanged. `rating` and `sold` are admin-entered until reviews and order services exist. A new `sort` query (`newest`, `sold`, `priceAsc`, `priceDesc`) powers the sort tabs.

@@ -26,13 +26,16 @@ Errors share one envelope: `{ "error": { "code", "message", "details?" } }`. Val
 
 | Method & path | Auth | Notes |
 |---|---|---|
-| `GET /products?category=&q=&variant=&ids=&page=&limit=` | – | `ids` is comma separated (max 100). `limit` 1–100 (default 20). `q` uses a text index on name + description. Returns `{ items, total, page, limit }` |
+| `GET /products?category=&q=&variant=&ids=&sort=&page=&limit=` | – | `ids` is comma separated (max 100). `limit` 1–100 (default 20). `q` uses a text index on name + description. `sort`: `newest` (default; relevance when searching), `sold`, `priceAsc`, `priceDesc`; an explicit `sort` also overrides relevance. Returns `{ items, total, page, limit }` |
 | `GET /products/:id` | – | `404` if unknown |
-| `POST /products` | admin | `{ name, price ≥ 0, images[≥1], description?, category, variants?, size }` → `201 product` |
-| `PATCH /products/:id` | admin | any subset of the create fields (`price: 0` is valid) |
+| `POST /products` | admin | `{ name, price ≥ 0, originalPrice?, rating? (0–5), sold? (int ≥ 0), images[≥1], description?, category, variants?, size }` → `201 product`. `originalPrice` must be greater than `price` (`400` otherwise) |
+| `PATCH /products/:id` | admin | any subset of the create fields (`price: 0` is valid). `originalPrice: null` removes the discount. The discount rule is checked against the stored price when only one side changes (`400`) |
 | `DELETE /products/:id` | admin | `204` |
 
-`product`: `{ _id, name, price, images[], description?, category, variants?, size (string | number), date }`.
+`product`: `{ _id, name, price, originalPrice?, rating?, sold, images[], description?, category, variants?, size (string | number), date }`.
+
+- `price` is always the selling price: carts and totals use it. `originalPrice` only exists for display (strikethrough and the "-20%" badge, derived as `round(1 - price / originalPrice)`).
+- `rating` and `sold` are admin-editable placeholders until a reviews service and an order service can compute them. `sold` is `0` for legacy products. Documents created before these fields existed simply omit them.
 
 ## cart-service (user id always from the JWT)
 

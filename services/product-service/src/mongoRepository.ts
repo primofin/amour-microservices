@@ -1,14 +1,21 @@
 import type { QueryFilter } from 'mongoose'
 import { ProductModel } from './model.js'
 import type { ProductRepository } from './repository.js'
-import type { Product, ProductFilter, ProductInput } from './types.js'
+import type { Product, ProductFilter, ProductInput, ProductPatch } from './types.js'
 
-type Row = Omit<Product, '_id' | 'date'> & { _id: unknown; date?: Date }
+type Row = Omit<Product, '_id' | 'date' | 'sold'> & {
+  _id: unknown
+  date?: Date
+  sold?: number
+}
 
 const toProduct = (row: Row): Product => ({
   _id: String(row._id),
   name: row.name,
   price: row.price,
+  originalPrice: row.originalPrice ?? undefined,
+  rating: row.rating ?? undefined,
+  sold: row.sold ?? 0,
   images: row.images,
   description: row.description,
   category: row.category,
@@ -25,8 +32,15 @@ export class MongoProductRepository implements ProductRepository {
     if (f.ids) query._id = { $in: f.ids }
     if (f.q) query.$text = { $search: f.q }
 
+    const explicit = {
+      sold: { sold: -1, _id: -1 },
+      priceAsc: { price: 1, _id: 1 },
+      priceDesc: { price: -1, _id: -1 },
+    } as const
     const find = ProductModel.find(query)
-    if (f.q) {
+    if (f.sort && f.sort !== 'newest') {
+      find.sort(explicit[f.sort])
+    } else if (f.q) {
       find
         .select({ score: { $meta: 'textScore' } })
         .sort({ score: { $meta: 'textScore' }, date: -1 })
@@ -53,15 +67,15 @@ export class MongoProductRepository implements ProductRepository {
     return toProduct(doc.toObject() as Row)
   }
 
-  async update(id: string, patch: Partial<ProductInput>) {
-    const row = await ProductModel.findByIdAndUpdate(
-      id,
-      { $set: patch },
-      {
-        returnDocument: 'after',
-        runValidators: true,
-      },
-    ).lean<Row>()
+  async update(id: string, patch: ProductPatch) {
+    const { originalPrice, ...rest } = patch
+    const update: Record<string, unknown> = { $set: { ...rest } }
+    if (typeof originalPrice === 'number') update.$set = { ...rest, originalPrice }
+    if (originalPrice === null) update.$unset = { originalPrice: '' }
+    const row = await ProductModel.findByIdAndUpdate(id, update, {
+      returnDocument: 'after',
+      runValidators: true,
+    }).lean<Row>()
     return row ? toProduct(row) : null
   }
 

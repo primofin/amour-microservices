@@ -1,11 +1,17 @@
+@use '../../styles/abstracts/variables' as *;
+
 .not-found {
   &__img {
     display: block;
-    margin: auto;
-    width: 80%;
+    margin: 16px auto 0;
+    width: 100%;
+    max-width: 720px;
     height: auto;
   }
   &__source {
-    margin-left: 10%;
+    margin: 8px 0 0;
+    text-align: center;
+    color: $muted;
+    font-size: 12px;
   }
 }

@@ -1,24 +1,39 @@
 @use '../../styles/abstracts/variables' as *;
-@mixin link {
-  text-decoration: none;
-  color: inherit;
-}
+
 .empty-cart {
+  width: 100%;
+  max-width: 520px;
+  padding: 40px 24px;
+  background: $surface;
+  border-radius: $radius;
+  box-shadow: $shadow-card;
   text-align: center;
+
+  &__header {
+    margin: 0 0 12px;
+    font-size: 20px;
+    font-weight: 500;
+  }
   &__break {
-    margin-top: 60px;
-    margin-bottom: 30px;
+    margin: 28px 0 16px;
+    color: $muted;
+    text-transform: uppercase;
   }
   &__redirect {
-    border: 1px solid black;
     display: flex;
+    justify-content: center;
+
     &__item {
-      flex: 1;
-      padding: 10px 20px;
+      min-width: 200px;
+      padding: 12px 20px;
+      border-radius: $radius;
+      background: $primary;
+      color: #fff;
+      text-decoration: none;
       text-transform: uppercase;
-      @include link;
+
       &:hover {
-        background-color: $color-secondary;
+        background: $primary-dark;
       }
     }
   }

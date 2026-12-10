@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import type { ProductRepository } from './repository.js'
-import type { Product, ProductFilter, ProductInput } from './types.js'
+import type { Product, ProductFilter, ProductInput, ProductPatch } from './types.js'
 
 export class InMemoryProductRepository implements ProductRepository {
   private readonly items = new Map<string, Product>()
@@ -15,7 +15,12 @@ export class InMemoryProductRepository implements ProductRepository {
         const hay = `${p.name} ${p.description ?? ''}`.toLowerCase()
         return terms.every((t) => hay.includes(t))
       })
-      .sort((a, b) => b.date.localeCompare(a.date))
+      .sort((a, b) => {
+        if (f.sort === 'sold') return b.sold - a.sold || b.date.localeCompare(a.date)
+        if (f.sort === 'priceAsc') return a.price - b.price
+        if (f.sort === 'priceDesc') return b.price - a.price
+        return b.date.localeCompare(a.date)
+      })
     const start = (f.page - 1) * f.limit
     return { items: all.slice(start, start + f.limit), total: all.length }
   }
@@ -25,16 +30,20 @@ export class InMemoryProductRepository implements ProductRepository {
   async create(input: ProductInput) {
     const p: Product = {
       ...input,
+      sold: input.sold ?? 0,
       _id: randomBytes(12).toString('hex'),
       date: new Date().toISOString(),
     }
     this.items.set(p._id, p)
     return p
   }
-  async update(id: string, patch: Partial<ProductInput>) {
+  async update(id: string, patch: ProductPatch) {
     const current = this.items.get(id)
     if (!current) return null
-    const next = { ...current, ...patch }
+    const { originalPrice, ...rest } = patch
+    const next: Product = { ...current, ...rest } as Product
+    if (originalPrice === null) delete next.originalPrice
+    else if (originalPrice !== undefined) next.originalPrice = originalPrice
     this.items.set(id, next)
     return next
   }

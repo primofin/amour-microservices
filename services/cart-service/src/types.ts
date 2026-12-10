@@ -7,6 +7,7 @@ export interface ProductSummary {
   _id: string
   name: string
   price: number
+  originalPrice?: number
   images: string[]
   category: string
   size: string | number

@@ -62,7 +62,7 @@ sequenceDiagram
 |---|---|---|
 | `apps/web` | React 19 + Vite SPA: catalogue, product, cart (guest + server + merge), auth, profile, admin | `localStorage` guest cart (ids + quantities) |
 | `user-service` | register, login, Google OAuth, profile, password reset | `user_db.users` |
-| `product-service` | catalogue, text search, admin CRUD | `product_db.products` |
+| `product-service` | catalogue, text search, sorting (newest / top sales / price), discount, rating and sold fields, admin CRUD | `product_db.products` |
 | `cart-service` | per-user cart, merge, populated via product-service | `cart_db.carts` (TTL 90 days idle) |
 | `notification-service` | email over SMTP; SMS behind an interface (stub) | none |
 | `packages/common` | JWT auth middleware, errors, logger, env helper, zod schemas (also used by the web forms) | |
@@ -103,7 +103,7 @@ Production: `docker compose -f docker-compose.yml pull && docker compose -f dock
 ## Next steps (out of scope for now)
 
 - **Message broker (RabbitMQ or NATS)** for notifications (retries, decoupling, no lost emails when notification-service is down) and for the future order/payment flow.
-- Order service and payment service (Stripe); the legacy `orderBy` / order endpoints were dropped for this.
+- Order service and payment service (Stripe); the legacy `orderBy` / order endpoints were dropped for this. Once orders exist, `sold` should be computed from them (and `rating` from a reviews service) instead of being typed in by an admin.
 - SMS provider behind the existing `SmsChannel` interface.
 - Refresh tokens / revocation list (ban takes effect immediately).
 - Kubernetes manifests; a data-migration script from the old Heroku MongoDB (only the restore steps are documented in `docs/migration.md`).

@@ -4,7 +4,7 @@ import ProductForm from '../../components/ProductForm'
 import { errorMessage } from '../../components/FormError'
 import UserAccountNavigation from '../../components/UserAccountNavigation'
 import { useProduct, useUpdateProduct } from '../../hooks/useProducts'
-import { fromProduct, toProductInput } from '../../lib/schemas'
+import { fromProduct, toProductPatch } from '../../lib/schemas'
 import '../UserProfile/userProfile.scss'
 import './updateProduct.scss'
 
@@ -32,7 +32,7 @@ export default function UpdateProduct() {
                 pending={update.isPending}
                 error={update.isError ? errorMessage(update.error) : null}
                 onSubmit={(v) =>
-                  update.mutate(toProductInput(v), {
+                  update.mutate(toProductPatch(v), {
                     onSuccess: () => navigate(`/products/${productId}`),
                   })
                 }

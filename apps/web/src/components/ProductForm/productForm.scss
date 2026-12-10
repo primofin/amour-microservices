@@ -3,11 +3,11 @@
 .add-product {
   &__form {
     width: 100%;
-    border-bottom: solid 1px black;
     &__title {
       font-size: 18px;
       font-weight: 700;
       text-align: center;
+      text-transform: capitalize;
     }
     &__content {
       max-width: 360px;
@@ -17,8 +17,4 @@
       width: 80%;
     }
   }
-}
-
-span {
-  font-weight: 100;
 }

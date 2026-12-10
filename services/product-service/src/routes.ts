@@ -9,7 +9,7 @@ import {
   requireAdmin,
 } from '@amour/common'
 import type { ProductService } from './service.js'
-import type { ProductInput } from './types.js'
+import type { ProductInput, ProductPatch } from './types.js'
 
 const idParams = z.object({ id: objectId })
 
@@ -33,7 +33,7 @@ export function productRoutes(service: ProductService, jwtSecret: string): Route
 
   router.patch('/:id', ...admin, async (req, res) => {
     const { id } = idParams.parse(req.params)
-    const patch = productPatchSchema.parse(req.body) as Partial<ProductInput>
+    const patch = productPatchSchema.parse(req.body) as ProductPatch
     res.json(await service.update(id, patch))
   })
 

@@ -115,6 +115,69 @@ describe('admin-only writes', () => {
   })
 })
 
+describe('discount, rating and sold', () => {
+  const auth = (r: request.Test) => r.set('Authorization', `Bearer ${adminToken}`)
+
+  it('stores them, defaults sold to 0, and rejects a discount that is not a discount', async () => {
+    const deal = (
+      await create({
+        ...valid,
+        price: 8,
+        originalPrice: 10,
+        rating: 4.5,
+        sold: 7,
+      }).expect(201)
+    ).body
+    expect(deal).toMatchObject({ price: 8, originalPrice: 10, rating: 4.5, sold: 7 })
+    expect((await create().expect(201)).body.sold).toBe(0)
+    await create({ ...valid, price: 10, originalPrice: 10 }).expect(400)
+    await create({ ...valid, rating: 6 }).expect(400)
+    await create({ ...valid, sold: -1 }).expect(400)
+  })
+
+  it('patches the discount, cross-checks against the stored price and can remove it', async () => {
+    const p = (await create({ ...valid, price: 8, originalPrice: 10 }).expect(201)).body
+    const url = `/api/v1/products/${p._id}`
+    await auth(request(app).patch(url)).send({ price: 12 }).expect(400)
+    await auth(request(app).patch(url)).send({ originalPrice: 5 }).expect(400)
+    const cleared = await auth(request(app).patch(url))
+      .send({ originalPrice: null })
+      .expect(200)
+    expect(cleared.body).not.toHaveProperty('originalPrice')
+    const stored = await request(app).get(url).expect(200)
+    expect(stored.body).not.toHaveProperty('originalPrice')
+    expect(stored.body.price).toBe(8)
+  })
+
+  it('sorts by sold, price asc and price desc; rejects unknown sorts', async () => {
+    await create({ ...valid, name: 'Low', price: 5, sold: 1 })
+    await create({ ...valid, name: 'Mid', price: 20, sold: 99 })
+    await create({ ...valid, name: 'High', price: 50, sold: 10 })
+    const names = async (sort: string) =>
+      (
+        await request(app).get(`/api/v1/products?sort=${sort}`).expect(200)
+      ).body.items.map((p: { name: string }) => p.name)
+    expect(await names('sold')).toEqual(['Mid', 'High', 'Low'])
+    expect(await names('priceAsc')).toEqual(['Low', 'Mid', 'High'])
+    expect(await names('priceDesc')).toEqual(['High', 'Mid', 'Low'])
+    await request(app).get('/api/v1/products?sort=random').expect(400)
+  })
+
+  it('treats legacy documents without the new fields as sold 0, no discount', async () => {
+    await ProductModel.collection.insertOne({
+      name: 'Legacy',
+      price: 3,
+      images: ['https://x/y.jpg'],
+      category: 'men',
+      size: 'M',
+      date: new Date(),
+    })
+    const res = await request(app).get('/api/v1/products?q=Legacy').expect(200)
+    expect(res.body.items[0]).toMatchObject({ name: 'Legacy', sold: 0 })
+    expect(res.body.items[0]).not.toHaveProperty('originalPrice')
+  })
+})
+
 describe('reads', () => {
   it('returns 404 for unknown id and 400 for malformed id', async () => {
     await request(app)

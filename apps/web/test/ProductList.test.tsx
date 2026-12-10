@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ProductList from '../src/components/ProductList'
 import { json, mockFetch, product, renderApp } from './utils'
@@ -18,7 +18,7 @@ describe('ProductList', () => {
       'href',
       `/products/${product(2)._id}`,
     )
-    expect(screen.getByText('20 €')).toBeInTheDocument()
+    expect(screen.getByText('€20.00')).toBeInTheDocument()
   })
 
   it('passes the category and the search term to the server', async () => {
@@ -28,6 +28,39 @@ describe('ProductList', () => {
     expect(calls[0]?.url.searchParams.get('category')).toBe('men')
     expect(calls[0]?.url.searchParams.get('q')).toBe('shirt')
     expect(screen.getByText(/results for/i)).toHaveTextContent('shirt')
+  })
+
+  it('sends the chosen sort to the server and marks the active tab', async () => {
+    const { calls } = mockFetch({ 'GET /api/v1/products': () => page([product(1)]) })
+    renderApp(<ProductList />, { route: '/?page=2' })
+    await screen.findByText('Product 1')
+    expect(calls[0]?.url.searchParams.has('sort')).toBe(false) // server default
+    expect(screen.getByRole('button', { name: 'Latest' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Top sales' }))
+    await waitFor(() => expect(calls.at(-1)!.url.searchParams.get('sort')).toBe('sold'))
+    expect(calls.at(-1)!.url.searchParams.get('page')).toBe('1') // changing the sort goes back to page 1
+    expect(screen.getByRole('button', { name: 'Top sales' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+  })
+
+  it('scrolls to the results only when the page changes, not on first load', async () => {
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    mockFetch({
+      'GET /api/v1/products': () => page([product(1)], 30), // 3 pages of 12
+    })
+    renderApp(<ProductList />)
+    await screen.findByText('Product 1')
+    expect(scrollIntoView).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1))
+    // @ts-expect-error restore jsdom's lack of scrollIntoView for other tests
+    delete Element.prototype.scrollIntoView
   })
 
   it('shows an empty state', async () => {

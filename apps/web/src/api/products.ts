@@ -1,11 +1,18 @@
 import { http } from './http'
-import type { Product, ProductInput, ProductPage } from './types'
+import type {
+  Product,
+  ProductInput,
+  ProductPage,
+  ProductPatch,
+  ProductSort,
+} from './types'
 
 export interface ProductQuery {
   category?: string
   q?: string
   variant?: string
   ids?: string[]
+  sort?: ProductSort
   page?: number
   limit?: number
 }
@@ -17,6 +24,7 @@ export const productsApi = {
     if (query.q) p.set('q', query.q)
     if (query.variant) p.set('variant', query.variant)
     if (query.ids?.length) p.set('ids', query.ids.join(','))
+    if (query.sort) p.set('sort', query.sort)
     if (query.page) p.set('page', String(query.page))
     if (query.limit) p.set('limit', String(query.limit))
     const qs = p.toString()
@@ -25,7 +33,7 @@ export const productsApi = {
   get: (id: string) => http<Product>(`/products/${id}`),
   create: (input: ProductInput) =>
     http<Product>('/products', { method: 'POST', body: input }),
-  update: (id: string, patch: Partial<ProductInput>) =>
+  update: (id: string, patch: ProductPatch) =>
     http<Product>(`/products/${id}`, { method: 'PATCH', body: patch }),
   remove: (id: string) => http<void>(`/products/${id}`, { method: 'DELETE' }),
 }

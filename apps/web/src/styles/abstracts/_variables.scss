@@ -1,3 +1,30 @@
+// Marketplace-style design tokens (orange brand, light grey page, white cards).
+$primary: #ee4d2d;
+$primary-dark: #d73211;
+$primary-soft: #fff0eb;
+$primary-gradient: linear-gradient(-180deg, #f53d2d, #f63);
+
+$page-bg: #f5f5f5;
+$surface: #fff;
+$text: #222;
+$muted: #757575;
+$border: #e8e8e8;
+$star: #ffbd27;
+$success: #1b7f3b;
+
+$radius: 2px;
+$container: 1200px;
+$shadow-card: 0 1px 2px 0 rgba(0, 0, 0, 0.1);
+$shadow-hover: 0 1px 20px 0 rgba(0, 0, 0, 0.12);
+
+// kept from the legacy theme (used by a few admin screens)
 $color-light-brow: #f4f3f1;
 $color-secondary: #2ec4b6;
 $color-red: #e71d36;
+
+@mixin position {
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}

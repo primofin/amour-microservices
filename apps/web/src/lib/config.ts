@@ -11,4 +11,4 @@ export const CAROUSEL_IMAGES: string[] = [
   'amour-4',
   'amour-5',
   'amour-6',
-].map((seed) => `https://picsum.photos/seed/${seed}/900/1200`)
+].map((seed) => `https://picsum.photos/seed/${seed}/1600/400`)

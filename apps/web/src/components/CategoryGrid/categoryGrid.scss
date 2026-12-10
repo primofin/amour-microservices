@@ -1,0 +1,64 @@
+@use '../../styles/abstracts/variables' as *;
+@use '../../styles/abstracts/mixins' as *;
+
+.categories {
+  margin-top: 12px;
+  background: $surface;
+  border-radius: $radius;
+  box-shadow: $shadow-card;
+
+  &__title {
+    margin: 0;
+    padding: 14px 16px;
+    border-bottom: 1px solid $border;
+    font-size: 16px;
+    font-weight: 500;
+    color: $muted;
+    text-transform: uppercase;
+  }
+
+  &__list {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    margin: 0;
+    padding: 8px;
+    list-style: none;
+
+    @include responsive(phone) {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+
+  &__item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 4px;
+    text-decoration: none;
+
+    &:hover .categories__icon {
+      background: $primary;
+      color: #fff;
+    }
+  }
+
+  &__icon {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: $primary-soft;
+    color: $primary;
+    font-size: 22px;
+    transition:
+      background 0.15s,
+      color 0.15s;
+  }
+
+  &__label {
+    font-size: 13px;
+    text-align: center;
+  }
+}

@@ -1,32 +1,52 @@
+@use '../../styles/abstracts/variables' as *;
+@use '../../styles/abstracts/mixins' as *;
+
 .account {
   &__navigation {
-    width: 240px;
+    flex: none;
+    width: 220px;
+
+    @include responsive(small-device) {
+      width: 100%;
+    }
+
     &__list {
+      margin: 0;
       padding: 0;
+
+      @include responsive(small-device) {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 16px;
+      }
     }
     &__item {
       list-style: none;
-      padding: 10px 0;
+      padding: 8px 0;
     }
     &__link {
-      font-size: 16px;
       color: inherit;
-      text-transform: uppercase;
+      text-transform: capitalize;
       text-decoration: none;
+
+      &:hover {
+        color: $primary;
+      }
       &--active {
-        font-size: 18px;
-        border-bottom: 1px solid lightgray;
+        color: $primary;
+        font-weight: 700;
       }
     }
     &__btn {
-      font-size: 16px;
       padding: 0;
       border: none;
-      background-color: white;
-      text-transform: uppercase;
+      background: none;
+      text-transform: capitalize;
+      cursor: pointer;
+
+      &:hover {
+        color: $primary;
+      }
     }
-  }
-  &__form-wrapper {
-    width: 100%;
   }
 }

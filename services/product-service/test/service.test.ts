@@ -53,4 +53,46 @@ describe('ProductService (in-memory repository)', () => {
     expect(updated.images).toEqual(['https://new/img.png'])
     expect(updated.name).toBe(base.name)
   })
+
+  it('defaults sold to 0 and keeps discount, rating and sold on create', async () => {
+    const plain = await service.create(base)
+    expect(plain.sold).toBe(0)
+    const deal = await service.create({
+      ...base,
+      price: 8,
+      originalPrice: 10,
+      rating: 4.5,
+      sold: 12,
+    })
+    expect(deal).toMatchObject({ originalPrice: 10, rating: 4.5, sold: 12 })
+  })
+
+  it('sorts by sold and by price', async () => {
+    await service.create({ ...base, name: 'A', price: 30, sold: 5 })
+    await service.create({ ...base, name: 'B', price: 10, sold: 50 })
+    await service.create({ ...base, name: 'C', price: 20, sold: 20 })
+    const names = async (sort: 'sold' | 'priceAsc' | 'priceDesc') =>
+      (await service.list({ sort, page: 1, limit: 10 })).items.map((p) => p.name)
+    expect(await names('sold')).toEqual(['B', 'C', 'A'])
+    expect(await names('priceAsc')).toEqual(['B', 'C', 'A'])
+    expect(await names('priceDesc')).toEqual(['A', 'C', 'B'])
+  })
+
+  it('keeps a discount a discount when only one side of the price changes', async () => {
+    const p = await service.create({ ...base, price: 8, originalPrice: 10 })
+    await expect(service.update(p._id, { price: 12 })).rejects.toMatchObject({
+      status: 400,
+    })
+    await expect(service.update(p._id, { originalPrice: 7 })).rejects.toMatchObject({
+      status: 400,
+    })
+    expect((await service.update(p._id, { price: 9 })).price).toBe(9)
+  })
+
+  it('removes the discount with originalPrice: null', async () => {
+    const p = await service.create({ ...base, price: 8, originalPrice: 10 })
+    const updated = await service.update(p._id, { originalPrice: null })
+    expect(updated.originalPrice).toBeUndefined()
+    expect(updated.price).toBe(8)
+  })
 })

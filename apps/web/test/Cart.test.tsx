@@ -24,7 +24,7 @@ describe('Cart page as a guest', () => {
       `${product(1)._id},${product(2)._id}`,
     )
     expect(screen.getByText(/3 QTY/)).toBeInTheDocument()
-    expect(screen.getByText('40.00 EUR')).toBeInTheDocument() // 2*10 + 1*20
+    expect(screen.getByText('€40.00')).toBeInTheDocument() // 2*10 + 1*20
   })
 
   it('changes quantities locally; decreasing the last unit removes the line', async () => {
@@ -39,7 +39,7 @@ describe('Cart page as a guest', () => {
     await userEvent.click(
       screen.getByRole('button', { name: /increase quantity of product 1/i }),
     )
-    expect(screen.getByText('Quantity: 2')).toBeInTheDocument()
+    expect(screen.getByLabelText('Quantity of Product 1')).toHaveTextContent('2')
     await userEvent.click(
       screen.getByRole('button', { name: /decrease quantity of product 1/i }),
     )
@@ -103,7 +103,7 @@ describe('Cart page as a signed-in user', () => {
     await userEvent.click(
       screen.getByRole('button', { name: /increase quantity of product 1/i }),
     )
-    expect(await screen.findByText('Quantity: 2')).toBeInTheDocument()
+    expect(await screen.findByLabelText('Quantity of Product 1')).toHaveTextContent('2')
     expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
       productId: product(1)._id,
       quantity: 1,

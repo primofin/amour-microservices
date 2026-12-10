@@ -70,6 +70,39 @@ export default function ProductForm({
         />
         <FieldError message={errors.price?.message} />
 
+        <label htmlFor="originalPrice" className="form__content__label">
+          Original price before discount, € (optional)
+        </label>
+        <input
+          id="originalPrice"
+          inputMode="decimal"
+          className="form__content__input"
+          {...register('originalPrice')}
+        />
+        <FieldError message={errors.originalPrice?.message} />
+
+        <label htmlFor="rating" className="form__content__label">
+          Rating (0-5), optional
+        </label>
+        <input
+          id="rating"
+          inputMode="decimal"
+          className="form__content__input"
+          {...register('rating')}
+        />
+        <FieldError message={errors.rating?.message} />
+
+        <label htmlFor="sold" className="form__content__label">
+          Units sold, optional
+        </label>
+        <input
+          id="sold"
+          inputMode="numeric"
+          className="form__content__input"
+          {...register('sold')}
+        />
+        <FieldError message={errors.sold?.message} />
+
         <fieldset>
           <legend className="form__content__label">Images</legend>
           {images.fields.map((f, i) => (

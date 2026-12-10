@@ -39,16 +39,40 @@ export const forgotPasswordSchema = z.object({ email: emailSchema })
 export const resetPasswordSchema = z.object({ password: passwordSchema })
 
 // --- product-service ---
-export const productInputSchema = z.object({
+export const PRODUCT_SORTS = ['newest', 'sold', 'priceAsc', 'priceDesc'] as const
+
+const productFields = z.object({
   name: z.string().trim().min(2).max(100),
   price: z.number().min(0),
+  /** Price before discount. When set it must be above `price`; the UI derives the "-20%" badge from it. */
+  originalPrice: z.number().min(0).optional(),
+  /** Average rating 0-5. Admin-editable until a reviews service exists. */
+  rating: z.number().min(0).max(5).optional(),
+  /** Units sold. Admin-editable until an order service exists. */
+  sold: z.number().int().min(0).optional(),
   images: z.array(z.string().trim().min(4)).min(1, 'At least one image'),
   description: z.string().trim().max(2000).optional(),
   category: z.string().trim().toLowerCase().min(2).max(50),
   variants: z.array(z.string().trim().min(1).max(50)).optional(),
   size: z.union([z.string().trim().min(1), z.number()]),
 })
-export const productPatchSchema = productInputSchema.partial()
+
+const discountMessage = 'Original price must be higher than the price'
+export const productInputSchema = productFields.refine(
+  (p) => p.originalPrice === undefined || p.originalPrice > p.price,
+  { message: discountMessage, path: ['originalPrice'] },
+)
+/** `originalPrice: null` removes the discount. The cross-check against the stored price happens in the service. */
+export const productPatchSchema = productFields
+  .partial()
+  .extend({ originalPrice: z.number().min(0).nullable().optional() })
+  .refine(
+    (p) =>
+      typeof p.originalPrice !== 'number' ||
+      p.price === undefined ||
+      p.originalPrice > p.price,
+    { message: discountMessage, path: ['originalPrice'] },
+  )
 
 export const productQuerySchema = z.object({
   category: z.string().trim().toLowerCase().optional(),
@@ -59,6 +83,8 @@ export const productQuerySchema = z.object({
     .transform((s) => s.split(',').filter(Boolean))
     .pipe(z.array(objectId).max(100))
     .optional(),
+  /** Omitted = newest first (or relevance when searching). */
+  sort: z.enum(PRODUCT_SORTS).optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 })

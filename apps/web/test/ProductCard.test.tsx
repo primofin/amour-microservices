@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest'
+import { screen } from '@testing-library/react'
+import ProductCard from '../src/components/ProductCard'
+import { product, renderApp } from './utils'
+
+describe('ProductCard', () => {
+  it('shows price, struck-through original price, discount badge, rating and sold', () => {
+    renderApp(
+      <ProductCard
+        product={product(1, { price: 8, originalPrice: 10, rating: 4.56, sold: 1240 })}
+      />,
+    )
+    expect(screen.getByText('€8.00')).toBeInTheDocument()
+    expect(screen.getByText('€10.00').tagName).toBe('S')
+    expect(screen.getByText('-20%')).toBeInTheDocument()
+    expect(screen.getByText('4.6')).toBeInTheDocument()
+    expect(screen.getByText('1.2k sold')).toBeInTheDocument()
+  })
+
+  it('stays clean for legacy products without discount, rating or sales', () => {
+    renderApp(<ProductCard product={product(2)} />)
+    expect(screen.getByText('€20.00')).toBeInTheDocument()
+    expect(screen.queryByText(/%/)).toBeNull()
+    expect(screen.queryByText(/sold/)).toBeNull()
+    expect(document.querySelector('.product__original')).toBeNull()
+  })
+
+  it('does not show a badge when the "original" price is not higher', () => {
+    renderApp(<ProductCard product={product(1, { price: 10, originalPrice: 10 })} />)
+    expect(screen.queryByText(/%/)).toBeNull()
+  })
+
+  it('links the product photo to its page', () => {
+    renderApp(<ProductCard product={product(3)} />)
+    expect(screen.getByRole('link', { name: 'Product 3' })).toHaveAttribute(
+      'href',
+      `/products/${product(3)._id}`,
+    )
+  })
+})

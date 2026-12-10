@@ -5,7 +5,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { productsApi, type ProductQuery } from '../api/products'
-import type { ProductInput } from '../api/types'
+import type { ProductInput, ProductPatch } from '../api/types'
 
 export const useProducts = (query: ProductQuery) =>
   useQuery({
@@ -33,7 +33,7 @@ export function useCreateProduct() {
 export function useUpdateProduct(id: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (patch: Partial<ProductInput>) => productsApi.update(id, patch),
+    mutationFn: (patch: ProductPatch) => productsApi.update(id, patch),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['products'] }),
   })
 }

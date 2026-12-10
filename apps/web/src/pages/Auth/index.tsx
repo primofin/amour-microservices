@@ -16,23 +16,21 @@ export default function Auth() {
 
   return (
     <Page title="LOGIN/CREATE NEW ACCOUNT" className="auth__wrapper">
-      <div className="auth__content">
-        {login ? (
-          <LoginForm />
-        ) : (
-          <button className="auth__login-btn" onClick={() => setLogin(true)}>
-            Login
-          </button>
-        )}
-        <div className="divider" />
-        {login ? (
-          <button className="auth__register-btn" onClick={() => setLogin(false)}>
-            Register
-          </button>
-        ) : (
-          <RegisterForm />
-        )}
-      </div>
+      <main className="auth__content">
+        <div className="auth__card">
+          {login ? <LoginForm /> : <RegisterForm />}
+          <p className="auth__switch">
+            {login ? 'New to AMOUR?' : 'Already have an account?'}{' '}
+            <button
+              type="button"
+              className="auth__switch-btn"
+              onClick={() => setLogin(!login)}
+            >
+              {login ? 'Sign up' : 'Log in'}
+            </button>
+          </p>
+        </div>
+      </main>
     </Page>
   )
 }

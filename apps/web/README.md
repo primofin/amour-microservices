@@ -1,6 +1,6 @@
 # web
 
-React 19 + Vite + TypeScript SPA. React Router, TanStack Query (all server state), Zustand (guest cart persisted to `localStorage`, UI state), React Hook Form + Zod (schemas shared with the backend via `@amour/common/schemas`). The legacy SCSS and visual design are kept (migrated from `@import` to `@use`, no Sass deprecation warnings).
+React 19 + Vite + TypeScript SPA. React Router, TanStack Query (all server state), Zustand (guest cart persisted to `localStorage`, UI state), React Hook Form + Zod (schemas shared with the backend via `@amour/common/schemas`). The UI follows a marketplace layout (orange brand, sticky search header, banner, category shortcuts, dense product grid with discount badges, ratings and sold counts, sort tabs, sticky checkout bar). Design tokens live in `src/styles/abstracts/_variables.scss`; the AMOUR name and logo text are kept. Styles use `@use` with no Sass deprecation warnings.
 
 - Guest cart stores only `{ productId, quantity }`; the cart page hydrates it with `GET /products?ids=`. After login/registration/Google sign-in `CartSync` merges it via `POST /cart/merge` and clears the local copy (kept if the request fails). The legacy `itemsInCartLocal` format is migrated automatically.
 - All API calls go through `src/api/http.ts`, a typed `fetch` wrapper that throws `ApiError` on any non-2xx or network failure.

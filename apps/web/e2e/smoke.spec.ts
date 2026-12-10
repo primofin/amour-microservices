@@ -21,9 +21,9 @@ test('guest browses, adds to cart, logs in and the cart merges', async ({
   await page.goto('/')
   await expect(page.locator('.product__wrapper').first()).toBeVisible()
   await page.locator('.product__wrapper a').first().click()
-  await expect(page.getByRole('button', { name: /add to shopping bag/i })).toBeVisible()
+  await expect(page.getByRole('button', { name: /add to cart/i })).toBeVisible()
 
-  await page.getByRole('button', { name: /add to shopping bag/i }).click()
+  await page.getByRole('button', { name: /add to cart/i }).click()
   await expect(cartCount(page)).toHaveText('1')
   // the guest cart holds ids and quantities only
   const stored = await page.evaluate(() => localStorage.getItem('amour-cart'))
@@ -87,17 +87,30 @@ test('admin can create, edit and delete a product; a normal user cannot reach ad
 
   const name = `E2E coat ${suffix}`
   await page.getByLabel('Product name').fill(name)
-  await page.getByLabel('Price (€)').fill('42.5')
+  await page.getByLabel('Price (€)', { exact: true }).fill('42.5')
+  await page.getByLabel('Original price').fill('60')
+  await page.getByLabel('Rating').fill('4.5')
+  await page.getByLabel('Units sold').fill('1500')
   await page.getByLabel('Image URL 1').fill('https://picsum.photos/seed/e2e/600/800')
   await page.getByLabel('Category').fill('women')
   await page.getByLabel('Size').fill('M')
   await page.getByRole('button', { name: 'Add product' }).click()
   await expect(page.getByRole('heading', { name })).toBeVisible()
+  await expect(page.getByText('29% off')).toBeVisible() // 42.5 vs 60
+  await expect(page.getByText('1.5k')).toBeVisible()
 
   await page.getByRole('link', { name: /update the product info/i }).click()
-  await page.getByLabel('Price (€)').fill('0')
+  await page.getByLabel('Price (€)', { exact: true }).fill('0')
   await page.getByRole('button', { name: 'Save changes' }).click()
-  await expect(page.getByText('0 €')).toBeVisible()
+  await expect(page.getByText('€0.00')).toBeVisible()
+  await expect(page.getByText('100% off')).toBeVisible() // still discounted against the 60 original
+
+  // clearing the field removes the discount (PATCH sends originalPrice: null)
+  await page.getByRole('link', { name: /update the product info/i }).click()
+  await page.getByLabel('Original price').fill('')
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  await expect(page.getByText('€0.00')).toBeVisible()
+  await expect(page.getByText(/% off/)).toHaveCount(0)
 
   await page.getByRole('button', { name: /delete this product/i }).click()
   await page.getByRole('button', { name: /confirm: delete permanently/i }).click()

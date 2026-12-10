@@ -1,45 +1,122 @@
 @use '../../styles/abstracts/variables' as *;
+@use '../../styles/abstracts/mixins' as *;
+
+// Column template shared with the header row in cart.scss
+$cols: minmax(0, 46%) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 48px;
+
 .cart-item {
-  &__img {
-    grid-area: img;
-    width: 120px;
-    height: 160px;
-  }
-  &__name {
-    grid-area: name;
-    text-decoration: none;
-    color: inherit;
-  }
-  &__quantity {
-    grid-area: quantity;
-  }
-  &__util {
-    grid-area: add-sub;
-  }
-  &__delete-button {
-    grid-area: button;
-    background-color: $color-red;
-    border: none;
-    border-radius: 4px;
-    cursor: pointer;
-  }
-  &__delete-button:active {
-    opacity: 0.8;
-  }
-  &__price {
-    grid-area: price;
-  }
   &__wrapper {
-    padding-bottom: 10px;
-    margin-bottom: 40px;
-    border-bottom: solid 1px lightgray;
     display: grid;
-    grid-template-columns: 150px auto 70% auto;
-    grid-template-rows: auto;
-    grid-template-areas:
-      'img name . button'
-      'img . . .'
-      'img . . .'
-      'img quantity add-sub price';
+    grid-template-columns: $cols;
+    align-items: center;
+    gap: 8px;
+    padding: 16px;
+    background: $surface;
+    border-radius: $radius;
+    box-shadow: $shadow-card;
+
+    // phones/tablets: product on its own row, then unit price | stepper | total | delete
+    @include responsive(small-device) {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+    }
+  }
+
+  &__product {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+
+    @include responsive(small-device) {
+      flex: 1 0 100%;
+    }
+  }
+
+  &__img {
+    flex: none;
+    width: 80px;
+    height: 80px;
+    object-fit: cover;
+    background: $page-bg;
+  }
+
+  &__name {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    text-decoration: none;
+
+    &:hover {
+      color: $primary;
+    }
+  }
+
+  &__unit {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+
+    @include responsive(small-device) {
+      align-items: flex-start;
+    }
+  }
+
+  &__original {
+    color: $muted;
+    font-size: 12px;
+  }
+
+  &__util {
+    display: inline-flex;
+    justify-self: center;
+    border: 1px solid $border;
+    border-radius: $radius;
+
+    button {
+      width: 32px;
+      height: 32px;
+      border: 0;
+      background: $surface;
+      font-size: 16px;
+      cursor: pointer;
+
+      &:hover {
+        background: $page-bg;
+      }
+    }
+  }
+
+  &__qty {
+    display: grid;
+    place-items: center;
+    min-width: 46px;
+    border-inline: 1px solid $border;
+  }
+
+  &__price {
+    color: $primary;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  &__delete-button {
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: $radius;
+    background: none;
+    color: $muted;
+    font-size: 16px;
+    cursor: pointer;
+
+    &:hover {
+      color: $primary;
+      background: $primary-soft;
+    }
   }
 }

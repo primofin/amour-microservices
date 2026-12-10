@@ -1,19 +1,52 @@
-@mixin position {
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-}
+@use 'abstracts/variables' as *;
+@use 'abstracts/mixins' as *;
+
 @font-face {
   font-family: Barlow-body;
   src: url('../assets/fonts/Barlow-Medium.ttf');
   font-weight: bold;
 }
 
-* {
-  font-family: Barlow-body, sans-serif;
-  font-size: 16px;
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: $page-bg;
+  color: $text;
+  font-family: Barlow-body, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: inherit;
+}
+
+img {
+  max-width: 100%;
+}
+
+:focus-visible {
+  outline: 2px solid $primary;
+  outline-offset: 2px;
+}
+
 .app-wrapper {
   display: flex;
   flex-direction: column;
@@ -22,4 +55,59 @@
   border: 0;
   margin: 0;
   overflow-x: hidden;
+}
+
+/** Centered page column used by every page section. */
+.container {
+  width: 100%;
+  max-width: $container;
+  margin: 0 auto;
+  padding: 0 12px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/** Shared button styles: .btn (outline) and .btn--primary (filled). */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 20px;
+  border: 1px solid $primary;
+  border-radius: $radius;
+  background: $primary-soft;
+  color: $primary;
+  font-size: 14px;
+  text-transform: capitalize;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover {
+    background: #ffe6de;
+  }
+  &:active {
+    opacity: 0.85;
+  }
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  &--primary {
+    background: $primary;
+    color: #fff;
+
+    &:hover {
+      background: $primary-dark;
+    }
+  }
 }

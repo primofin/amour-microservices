@@ -5,6 +5,9 @@ import { ProductModel } from './model.js'
 const samples = [
   {
     name: 'Linen summer dress',
+    originalPrice: 79.9,
+    rating: 4.8,
+    sold: 1240,
     price: 59.9,
     category: 'women',
     variants: ['summer', 'linen'],
@@ -14,6 +17,9 @@ const samples = [
   },
   {
     name: 'Wool winter coat',
+    originalPrice: 199,
+    rating: 4.6,
+    sold: 386,
     price: 149,
     category: 'women',
     variants: ['winter', 'wool'],
@@ -23,6 +29,8 @@ const samples = [
   },
   {
     name: 'Slim fit chinos',
+    rating: 4.4,
+    sold: 2150,
     price: 49.5,
     category: 'men',
     variants: ['casual'],
@@ -32,6 +40,9 @@ const samples = [
   },
   {
     name: 'Oxford shirt',
+    originalPrice: 52,
+    rating: 4.7,
+    sold: 860,
     price: 39,
     category: 'men',
     variants: ['formal', 'cotton'],
@@ -41,6 +52,8 @@ const samples = [
   },
   {
     name: 'Rain jacket',
+    rating: 4.9,
+    sold: 95,
     price: 45,
     category: 'kids',
     variants: ['rain'],
@@ -50,6 +63,9 @@ const samples = [
   },
   {
     name: 'Striped t-shirt',
+    originalPrice: 25,
+    rating: 4.3,
+    sold: 3420,
     price: 15,
     category: 'kids',
     variants: ['cotton', 'summer'],
