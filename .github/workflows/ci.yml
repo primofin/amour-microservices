@@ -34,6 +34,7 @@ jobs:
             user-service: ['services/user-service/**', 'packages/common/**']
             product-service: ['services/product-service/**', 'packages/common/**']
             cart-service: ['services/cart-service/**', 'packages/common/**']
+            order-service: ['services/order-service/**', 'packages/common/**']
             notification-service: ['services/notification-service/**', 'packages/common/**']
             web: ['apps/web/**', 'packages/common/**']
 
@@ -117,6 +118,7 @@ jobs:
           - { name: user-service, file: Dockerfile, args: SERVICE=user-service }
           - { name: product-service, file: Dockerfile, args: SERVICE=product-service }
           - { name: cart-service, file: Dockerfile, args: SERVICE=cart-service }
+          - { name: order-service, file: Dockerfile, args: SERVICE=order-service }
           - {
               name: notification-service,
               file: Dockerfile,

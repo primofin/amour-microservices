@@ -88,6 +88,36 @@ expect "409 explains how many are left" "out_of_stock" "$(curl -s -b "$TMP/u.jar
 expect "cart line carries its stock" "true" "$(curl -s -b "$TMP/u.jar" "$API/cart" | jq --argjson s "$stock" '.items[0].stock==$s')"
 curl -s -b "$TMP/u.jar" -o /dev/null -X DELETE "$API/cart"
 
+echo "== orders and payment"
+SHIP='{"shipping":{"fullName":"Smoke Tester","line1":"1 Test Street","city":"Helsinki","postalCode":"00100","country":"fi"}}'
+stock_now() { curl -s "$API/products/$withsku" | jq --argjson v "$vq" '[.skus[]|select(.size==$v.size and (.color==$v.color or ($v.color==null)))][0].stock'; }
+expect "orders need a session" "401" "$(code "$API/orders")"
+expect "checkout needs a session" "401" "$(code -X POST "$API/orders" -H 'content-type: application/json' -d "$SHIP")"
+expect "stock endpoints are not exposed" "404" "$(code -X POST "$BASE/internal/stock/reserve" -H 'content-type: application/json' -d '{}')"
+expect "own order list starts empty" "0" "$(curl -s -b "$TMP/u.jar" "$API/orders" | jq '.total')"
+expect "added to bag for checkout" "201" "$(post "$(body 1)")"
+expect "bad address is refused" "400" "$(code -b "$TMP/u.jar" -X POST "$API/orders" -H 'content-type: application/json' -d '{"shipping":{"fullName":"x"}}')"
+before="$(stock_now)"
+placed="$(curl -s -b "$TMP/u.jar" -w '\n%{http_code}' -X POST "$API/orders" -H 'content-type: application/json' -d "$SHIP")"
+status="$(echo "$placed" | tail -1)"; payload="$(echo "$placed" | sed '$d')"
+if [ "$status" = "503" ]; then
+  ok "checkout answers 503 while no Stripe key is set"
+  expect "503 names the reason" "payments_not_configured" "$(echo "$payload" | jq -r '.error.code')"
+  expect "nothing was reserved" "$before" "$(stock_now)"
+  expect "bag is kept" "true" "$(curl -s -b "$TMP/u.jar" "$API/cart" | jq '.totalQuantity>=1')"
+else
+  expect "checkout with a Stripe key answers 201" "201" "$status"
+  oid="$(echo "$payload" | jq -r '.order._id')"
+  expect "order is pending, in cents" "pending" "$(echo "$payload" | jq -r '.order.status')"
+  expect "payment page url returned" "true" "$(echo "$payload" | jq '.checkoutUrl|startswith("https://checkout.stripe.com/")')"
+  expect "stripe session id is not leaked" "false" "$(echo "$payload" | jq '.order|has("stripeSessionId")')"
+  expect "stock is reserved" "$((before - 1))" "$(stock_now)"
+  expect "unpaid order is not marked paid" "pending" "$(curl -s -b "$TMP/u.jar" -X POST "$API/orders/$oid/confirm" | jq -r '.status')"
+  expect "cancel releases the stock" "cancelled" "$(curl -s -b "$TMP/u.jar" -X POST "$API/orders/$oid/cancel" | jq -r '.status')"
+  expect "stock is back" "$before" "$(stock_now)"
+fi
+curl -s -b "$TMP/u.jar" -o /dev/null -X DELETE "$API/cart"
+
 echo "== password reset (via Mailpit)"
 a="$(curl -s -X POST "$API/auth/forgot-password" -H 'content-type: application/json' -d "{\"email\":\"$E\"}")"
 b="$(curl -s -X POST "$API/auth/forgot-password" -H 'content-type: application/json' -d '{"email":"ghost@example.com"}')"

@@ -63,6 +63,7 @@ services:
       PORT: '3000'
       MONGODB_URI: mongodb://product_service:${MONGO_PRODUCT_SERVICE_PASSWORD}@mongo:27017/product_db?authSource=product_db
       JWT_SECRET: ${JWT_SECRET:?}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?}
     volumes:
       - ./packages/common/src:/app/packages/common/src
       - ./services/product-service/src:/app/services/product-service/src
@@ -104,6 +105,26 @@ services:
     volumes:
       - ./packages/common/src:/app/packages/common/src
       - ./services/cart-service/src:/app/services/cart-service/src
+
+  order-service:
+    <<: *dev
+    build: { context: ., target: dev }
+    environment:
+      <<: *dev-env
+      SERVICE: order-service
+      SERVICE_NAME: order-service
+      PORT: '3000'
+      MONGODB_URI: mongodb://order_service:${MONGO_ORDER_SERVICE_PASSWORD}@mongo:27017/order_db?authSource=order_db
+      JWT_SECRET: ${JWT_SECRET:?}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?}
+      CART_SERVICE_URL: http://cart-service:3000
+      PRODUCT_SERVICE_URL: http://product-service:3000
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+      VAT_RATE: ${VITE_VAT_RATE:-0.01}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+    volumes:
+      - ./packages/common/src:/app/packages/common/src
+      - ./services/order-service/src:/app/services/order-service/src
 
   # Edit the spec (npm run docs:openapi) and just refresh the page, no image rebuild needed
   api-docs:

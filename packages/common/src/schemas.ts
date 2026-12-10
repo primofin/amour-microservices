@@ -176,7 +176,40 @@ export const mergeCartSchema = z.object({
     .max(100),
 })
 
+// --- order-service ---
+export const ORDER_STATUSES = ['pending', 'paid', 'cancelled'] as const
+
+export const shippingSchema = z.object({
+  fullName: z.string().trim().min(2, 'Too short').max(100),
+  line1: z.string().trim().min(3, 'Too short').max(200),
+  line2: z.string().trim().max(200).optional(),
+  city: z.string().trim().min(2, 'Too short').max(100),
+  postalCode: z.string().trim().min(2, 'Too short').max(20),
+  /** ISO 3166-1 alpha-2, e.g. FI */
+  country: z.string().trim().length(2, 'Use a 2-letter country code').toUpperCase(),
+})
+export const checkoutSchema = z.object({ shipping: shippingSchema })
+export const orderQuerySchema = z.object({
+  /** Admins only: every user's orders. */
+  all: z
+    .enum(['true', 'false'])
+    .transform((v) => v === 'true')
+    .optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+})
+
 // --- internal ---
+/** One line of stock to reserve, release or count as sold (product-service /internal/stock/*). */
+export const stockLineSchema = z.object({
+  productId: objectId,
+  color: z.string().trim().min(1).max(30).optional(),
+  size: z.string().trim().min(1).max(20).optional(),
+  quantity: z.number().int().min(1).max(99),
+})
+export const stockRequestSchema = z.object({
+  items: z.array(stockLineSchema).min(1).max(100),
+})
 export const internalEmailSchema = z.object({
   to: emailSchema,
   subject: z.string().min(1).max(200),

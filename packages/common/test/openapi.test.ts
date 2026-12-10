@@ -28,7 +28,7 @@ describe('OpenAPI document', () => {
 
   it('documents 401 on every protected operation and a body on every write', () => {
     // writes that legitimately take no body
-    const noBody = ['/auth/logout']
+    const noBody = ['/auth/logout', '/orders/{id}/confirm', '/orders/{id}/cancel']
     for (const { path, method, op } of operations()) {
       const responses = op.responses as Json
       if (op.security) expect(responses['401'], `${method} ${path} 401`).toBeDefined()

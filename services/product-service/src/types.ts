@@ -10,6 +10,14 @@ export interface Sku {
   stock: number
 }
 
+/** One line of an internal stock request. */
+export interface StockLine {
+  productId: string
+  color?: string | undefined
+  size?: string | undefined
+  quantity: number
+}
+
 export interface Product {
   _id: string
   name: string

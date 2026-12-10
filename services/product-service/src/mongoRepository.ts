@@ -1,7 +1,13 @@
 import type { QueryFilter } from 'mongoose'
 import { ProductModel } from './model.js'
 import type { ProductRepository } from './repository.js'
-import type { Product, ProductFilter, ProductInput, ProductPatch } from './types.js'
+import type {
+  Product,
+  ProductFilter,
+  ProductInput,
+  ProductPatch,
+  StockLine,
+} from './types.js'
 
 type Row = Omit<Product, '_id' | 'date' | 'sold'> & {
   _id: unknown
@@ -86,5 +92,27 @@ export class MongoProductRepository implements ProductRepository {
   async delete(id: string) {
     const row = await ProductModel.findByIdAndDelete(id).lean<Row>()
     return row ? toProduct(row) : null
+  }
+
+  async adjustStock(line: StockLine, delta: number) {
+    if (line.size === undefined) {
+      // no colour/size on the line: fine for products without a stock table, nothing to adjust
+      return (
+        (await ProductModel.exists({ _id: line.productId, skus: { $exists: false } })) !==
+        null
+      )
+    }
+    const match: Record<string, unknown> = { size: line.size }
+    if (line.color !== undefined) match.color = line.color
+    if (delta < 0) match.stock = { $gte: -delta }
+    const res = await ProductModel.updateOne(
+      { _id: line.productId, skus: { $elemMatch: match } },
+      { $inc: { 'skus.$.stock': delta } },
+    )
+    return res.modifiedCount === 1
+  }
+
+  async addSold(productId: string, quantity: number) {
+    await ProductModel.updateOne({ _id: productId }, { $inc: { sold: quantity } })
   }
 }

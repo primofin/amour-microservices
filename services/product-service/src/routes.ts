@@ -7,6 +7,8 @@ import {
   productPatchSchema,
   productQuerySchema,
   requireAdmin,
+  requireInternalKey,
+  stockRequestSchema,
 } from '@amour/common'
 import type { ProductService } from './service.js'
 import type { ProductInput, ProductPatch } from './types.js'
@@ -43,5 +45,27 @@ export function productRoutes(service: ProductService, jwtSecret: string): Route
     res.status(204).end()
   })
 
+  return router
+}
+
+/** Service-to-service only: the gateway does not route /internal/*, and the shared key is required anyway. */
+export function internalStockRoutes(
+  service: ProductService,
+  internalApiKey: string,
+): Router {
+  const router = Router()
+  router.use(requireInternalKey(internalApiKey))
+  router.post('/reserve', async (req, res) => {
+    await service.reserveStock(stockRequestSchema.parse(req.body).items)
+    res.status(204).end()
+  })
+  router.post('/release', async (req, res) => {
+    await service.releaseStock(stockRequestSchema.parse(req.body).items)
+    res.status(204).end()
+  })
+  router.post('/sold', async (req, res) => {
+    await service.markSold(stockRequestSchema.parse(req.body).items)
+    res.status(204).end()
+  })
   return router
 }

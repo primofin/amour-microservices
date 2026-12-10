@@ -46,6 +46,7 @@ services:
       MONGO_USER_SERVICE_PASSWORD: ${MONGO_USER_SERVICE_PASSWORD:?}
       MONGO_PRODUCT_SERVICE_PASSWORD: ${MONGO_PRODUCT_SERVICE_PASSWORD:?}
       MONGO_CART_SERVICE_PASSWORD: ${MONGO_CART_SERVICE_PASSWORD:?}
+      MONGO_ORDER_SERVICE_PASSWORD: ${MONGO_ORDER_SERVICE_PASSWORD:?}
     volumes:
       - mongo-data:/data/db
       - ./infra/mongo/init.js:/docker-entrypoint-initdb.d/init.js:ro
@@ -83,6 +84,7 @@ services:
       SERVICE_NAME: product-service
       MONGODB_URI: mongodb://product_service:${MONGO_PRODUCT_SERVICE_PASSWORD}@mongo:27017/product_db?authSource=product_db
       JWT_SECRET: ${JWT_SECRET:?}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?}
     labels:
       - traefik.enable=true
       - traefik.http.routers.products.rule=PathPrefix(`/api/v1/products`)
@@ -149,6 +151,32 @@ services:
       - traefik.http.services.cart.loadbalancer.server.port=3000
       - traefik.http.services.cart.loadbalancer.healthcheck.path=/readyz
       - traefik.http.services.cart.loadbalancer.healthcheck.interval=10s
+
+  order-service:
+    <<: *service
+    image: ${REGISTRY:-ghcr.io/local}/amour-order-service:${IMAGE_TAG:-latest}
+    build: { context: ., target: runtime, args: { SERVICE: order-service } }
+    depends_on:
+      mongo: { condition: service_healthy }
+    environment:
+      <<: *service-env
+      SERVICE_NAME: order-service
+      MONGODB_URI: mongodb://order_service:${MONGO_ORDER_SERVICE_PASSWORD}@mongo:27017/order_db?authSource=order_db
+      JWT_SECRET: ${JWT_SECRET:?}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?}
+      CART_SERVICE_URL: http://cart-service:3000
+      PRODUCT_SERVICE_URL: http://product-service:3000
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+      VAT_RATE: ${VITE_VAT_RATE:-0.01}
+      # Stripe secret key (sk_test_... for the demo). Empty: checkout answers 503 "not configured".
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.orders.rule=PathPrefix(`/api/v1/orders`)
+      - traefik.http.routers.orders.entrypoints=web
+      - traefik.http.services.orders.loadbalancer.server.port=3000
+      - traefik.http.services.orders.loadbalancer.healthcheck.path=/readyz
+      - traefik.http.services.orders.loadbalancer.healthcheck.interval=10s
 
   web:
     restart: unless-stopped

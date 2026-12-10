@@ -1,4 +1,4 @@
-import { badRequest, notFound, variantIssue } from '@amour/common'
+import { AppError, badRequest, notFound, variantIssue } from '@amour/common'
 import type { ProductRepository } from './repository.js'
 import type {
   Product,
@@ -6,6 +6,7 @@ import type {
   ProductInput,
   ProductPage,
   ProductPatch,
+  StockLine,
 } from './types.js'
 
 export class ProductService {
@@ -52,6 +53,35 @@ export class ProductService {
     const product = await this.repo.update(id, patch)
     if (!product) throw notFound('Product not found')
     return product
+  }
+
+  /**
+   * Takes stock for an order. All lines or none: the database has no multi-document transactions here, so
+   * lines already taken are given back when a later one fails.
+   */
+  async reserveStock(lines: StockLine[]): Promise<void> {
+    const taken: StockLine[] = []
+    for (const line of lines) {
+      if (!(await this.repo.adjustStock(line, -line.quantity))) {
+        await this.releaseStock(taken)
+        throw new AppError(409, 'out_of_stock', 'Not enough stock for one of the items', {
+          productId: line.productId,
+          color: line.color,
+          size: line.size,
+        })
+      }
+      taken.push(line)
+    }
+  }
+
+  /** Gives reserved stock back (cancelled or expired order). */
+  async releaseStock(lines: StockLine[]): Promise<void> {
+    for (const line of lines) await this.repo.adjustStock(line, line.quantity)
+  }
+
+  /** Counts units as sold once an order is paid. */
+  async markSold(lines: StockLine[]): Promise<void> {
+    for (const line of lines) await this.repo.addSold(line.productId, line.quantity)
   }
 
   async remove(id: string): Promise<void> {

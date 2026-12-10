@@ -6,7 +6,7 @@ if [ -f .env ]; then echo ".env already exists, leaving it alone"; exit 0; fi
 gen() { openssl rand -hex 24; }
 cp .env.example .env
 for key in JWT_SECRET INTERNAL_API_KEY MONGO_ROOT_PASSWORD MONGO_USER_SERVICE_PASSWORD \
-           MONGO_PRODUCT_SERVICE_PASSWORD MONGO_CART_SERVICE_PASSWORD ADMIN_SEED_PASSWORD; do
+           MONGO_PRODUCT_SERVICE_PASSWORD MONGO_CART_SERVICE_PASSWORD MONGO_ORDER_SERVICE_PASSWORD ADMIN_SEED_PASSWORD; do
   value="$(gen)"
   sed -i.bak "s|^${key}=.*|${key}=${value}|" .env
 done

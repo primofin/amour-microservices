@@ -14,6 +14,7 @@ await ProductModel.createIndexes()
 const app = createApp({
   repo: new MongoProductRepository(),
   jwtSecret: config.JWT_SECRET,
+  internalApiKey: config.INTERNAL_API_KEY,
   logger,
   isReady: () => mongoose.connection.readyState === 1,
 })

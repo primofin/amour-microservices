@@ -1,6 +1,12 @@
 import { randomBytes } from 'node:crypto'
 import type { ProductRepository } from './repository.js'
-import type { Product, ProductFilter, ProductInput, ProductPatch } from './types.js'
+import type {
+  Product,
+  ProductFilter,
+  ProductInput,
+  ProductPatch,
+  StockLine,
+} from './types.js'
 
 export class InMemoryProductRepository implements ProductRepository {
   private readonly items = new Map<string, Product>()
@@ -51,5 +57,21 @@ export class InMemoryProductRepository implements ProductRepository {
     const current = this.items.get(id) ?? null
     this.items.delete(id)
     return current
+  }
+
+  async adjustStock(line: StockLine, delta: number) {
+    const p = this.items.get(line.productId)
+    if (!p) return false
+    if (line.size === undefined) return !p.skus?.length
+    const sku = p.skus?.find(
+      (s) => s.size === line.size && (line.color === undefined || s.color === line.color),
+    )
+    if (!sku || (delta < 0 && sku.stock < -delta)) return false
+    sku.stock += delta
+    return true
+  }
+  async addSold(productId: string, quantity: number) {
+    const p = this.items.get(productId)
+    if (p) p.sold += quantity
   }
 }

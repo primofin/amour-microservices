@@ -2,12 +2,18 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import request from 'supertest'
 import mongoose from 'mongoose'
 import { MongoMemoryServer } from 'mongodb-memory-server'
-import { createLogger, signAccessToken, signToken } from '@amour/common'
+import {
+  INTERNAL_KEY_HEADER,
+  createLogger,
+  signAccessToken,
+  signToken,
+} from '@amour/common'
 import { createApp } from '../src/app.js'
 import { ProductModel } from '../src/model.js'
 import { MongoProductRepository } from '../src/mongoRepository.js'
 
 const secret = 's'.repeat(40)
+const internalApiKey = 'k'.repeat(32)
 const adminToken = signAccessToken({ userId: 'a1', isAdmin: true }, secret, 300)
 const userToken = signAccessToken({ userId: 'u1', isAdmin: false }, secret, 300)
 const resetToken = signToken({ sub: 'u1', isAdmin: true }, 'reset', secret, 300)
@@ -32,6 +38,7 @@ beforeAll(async () => {
   app = createApp({
     repo: new MongoProductRepository(),
     jwtSecret: secret,
+    internalApiKey,
     logger: createLogger({ service: 'test', level: 'silent' }),
   })
 })
@@ -329,5 +336,116 @@ describe('colours, sizes and stock', () => {
       .set('Authorization', `Bearer ${userToken}`)
       .send({ skus })
       .expect(403)
+  })
+})
+
+describe('internal stock endpoints (order-service)', () => {
+  const colors = [{ name: 'Black', hex: '#111111' }]
+  const mk = async (stockS = 3, stockM = 5) =>
+    (
+      await create({
+        name: `Tee ${Math.random()}`,
+        price: 10,
+        images: ['https://img/1.jpg'],
+        category: 'men',
+        colors,
+        skus: [
+          { color: 'Black', size: 'S', stock: stockS },
+          { color: 'Black', size: 'M', stock: stockM },
+        ],
+      }).expect(201)
+    ).body._id as string
+  const call = (path: string, items: object[], key: string | null = internalApiKey) => {
+    const r = request(app).post(`/internal/stock/${path}`)
+    return (key ? r.set(INTERNAL_KEY_HEADER, key) : r).send({ items })
+  }
+  const stocks = async (id: string) =>
+    (
+      (await request(app).get(`/api/v1/products/${id}`)).body.skus as {
+        size: string
+        stock: number
+      }[]
+    ).map((s) => s.stock)
+  const line = (productId: string, size: string, quantity: number) => ({
+    productId,
+    color: 'Black',
+    size,
+    quantity,
+  })
+
+  it('needs the internal key', async () => {
+    const id = await mk()
+    await call('reserve', [line(id, 'S', 1)], null).expect(401)
+    await call('reserve', [line(id, 'S', 1)], 'wrong-key-wrong-key-wrong-key-12').expect(
+      401,
+    )
+    expect(await stocks(id)).toEqual([3, 5])
+  })
+
+  it('reserves stock, and refuses to go below zero', async () => {
+    const id = await mk()
+    await call('reserve', [line(id, 'S', 2)]).expect(204)
+    expect(await stocks(id)).toEqual([1, 5])
+    const res = await call('reserve', [line(id, 'S', 2)]).expect(409)
+    expect(res.body.error).toMatchObject({ code: 'out_of_stock', details: { size: 'S' } })
+    expect(await stocks(id)).toEqual([1, 5])
+  })
+
+  it('is all-or-nothing: a failing line gives back what was already taken', async () => {
+    const a = await mk(5, 5)
+    const b = await mk(1, 5)
+    await call('reserve', [line(a, 'S', 2), line(a, 'M', 1), line(b, 'S', 2)]).expect(409)
+    expect(await stocks(a)).toEqual([5, 5])
+    expect(await stocks(b)).toEqual([1, 5])
+  })
+
+  it('counts repeated lines of one order cumulatively', async () => {
+    const id = await mk(3, 5)
+    await call('reserve', [line(id, 'S', 2), line(id, 'S', 2)]).expect(409)
+    expect(await stocks(id)).toEqual([3, 5])
+  })
+
+  it('releases stock again', async () => {
+    const id = await mk()
+    await call('reserve', [line(id, 'M', 4)]).expect(204)
+    await call('release', [line(id, 'M', 4)]).expect(204)
+    expect(await stocks(id)).toEqual([3, 5])
+  })
+
+  it('refuses unknown colours, sizes and products', async () => {
+    const id = await mk()
+    await call('reserve', [
+      { productId: id, color: 'Red', size: 'S', quantity: 1 },
+    ]).expect(409)
+    await call('reserve', [line(id, 'XXL', 1)]).expect(409)
+    await call('reserve', [line('0'.repeat(24), 'S', 1)]).expect(409)
+  })
+
+  it('lines without colour/size pass for products without a stock table', async () => {
+    const id = (await create().expect(201)).body._id
+    await call('reserve', [{ productId: id, quantity: 2 }]).expect(204)
+    // but not for a product that does track stock
+    const tracked = await mk()
+    await call('reserve', [{ productId: tracked, quantity: 1 }]).expect(409)
+  })
+
+  it('adds to the sold counter', async () => {
+    const id = await mk()
+    await call('sold', [line(id, 'S', 2)]).expect(204)
+    await call('sold', [line(id, 'M', 3)]).expect(204)
+    expect((await request(app).get(`/api/v1/products/${id}`)).body.sold).toBe(5)
+  })
+
+  it('validates the body', async () => {
+    await call('reserve', []).expect(400)
+    await call('reserve', [{ productId: 'nope', quantity: 1 }]).expect(400)
+    await call('reserve', [{ productId: '0'.repeat(24), quantity: 0 }]).expect(400)
+  })
+
+  it('is not part of the public products API', async () => {
+    await request(app)
+      .post('/api/v1/products/internal/stock/reserve')
+      .send({})
+      .expect(404)
   })
 })

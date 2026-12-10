@@ -4,6 +4,7 @@ import {
   PRODUCT_SORTS,
   addCartItemSchema,
   changePasswordSchema,
+  checkoutSchema,
   forgotPasswordSchema,
   loginSchema,
   mergeCartSchema,
@@ -13,6 +14,7 @@ import {
   registerSchema,
   resetPasswordSchema,
   setCartItemSchema,
+  shippingSchema,
   updateProfileSchema,
 } from './schemas.js'
 
@@ -59,6 +61,7 @@ const ERRORS: Record<number, string> = {
   429: 'TooManyRequests',
   501: 'NotConfigured',
   502: 'BadGateway',
+  503: 'PaymentsUnavailable',
 }
 const errors = (...codes: number[]) =>
   Object.fromEntries(codes.map((c) => [String(c), response(ERRORS[c]!)]))
@@ -524,6 +527,114 @@ const paths: Record<string, Record<string, Operation>> = {
       },
     }),
   },
+
+  // ------------------------------------------------------------------ orders
+  '/orders': {
+    post: op({
+      tags: ['Orders'],
+      operationId: 'checkout',
+      summary: 'Place an order and start the Stripe payment',
+      description:
+        'Turns your cart into a pending order: prices and stock come from the services (never from the request), the stock is reserved, and a Stripe Checkout Session is opened. Send the browser to `checkoutUrl`. The bag is emptied only once the payment is confirmed. Answers `503 payments_not_configured` while no Stripe key is set, and `409 out_of_stock` if something is no longer available.',
+      'x-service': 'order-service',
+      security: SESSION_AUTH,
+      requestBody: body('CheckoutRequest', {
+        shipping: {
+          fullName: 'Ada Lovelace',
+          line1: '1 Analytical Way',
+          city: 'Helsinki',
+          postalCode: '00100',
+          country: 'FI',
+        },
+      }),
+      responses: {
+        '201': okJson('The pending order and where to pay.', {
+          type: 'object',
+          required: ['order', 'checkoutUrl'],
+          properties: {
+            order: ref('Order'),
+            checkoutUrl: { type: 'string', format: 'uri' },
+          },
+        }),
+        ...errors(400, 401, 409, 502, 503),
+      },
+    }),
+    get: op({
+      tags: ['Orders'],
+      operationId: 'listOrders',
+      summary: 'Your orders, newest first',
+      description:
+        "Admins can pass `all=true` to list every customer's orders. Unpaid orders older than the payment session are settled (paid or cancelled) before listing.",
+      'x-service': 'order-service',
+      security: SESSION_AUTH,
+      parameters: [
+        {
+          name: 'all',
+          in: 'query',
+          description: "Admin only: every customer's orders.",
+          schema: { type: 'boolean' },
+        },
+        {
+          name: 'page',
+          in: 'query',
+          schema: { type: 'integer', minimum: 1, default: 1 },
+        },
+        {
+          name: 'limit',
+          in: 'query',
+          schema: { type: 'integer', minimum: 1, maximum: 100, default: 20 },
+        },
+      ],
+      responses: {
+        '200': okJson('A page of orders.', ref('OrderPage')),
+        ...errors(400, 401, 403),
+      },
+    }),
+  },
+  '/orders/{id}': {
+    get: op({
+      tags: ['Orders'],
+      operationId: 'getOrder',
+      summary: 'One order',
+      description: "Owner or admin. Someone else's order looks like a missing one (404).",
+      'x-service': 'order-service',
+      security: SESSION_AUTH,
+      parameters: [pathId('id', 'Order id')],
+      responses: { '200': okJson('The order.', ref('Order')), ...errors(400, 401, 404) },
+    }),
+  },
+  '/orders/{id}/confirm': {
+    post: op({
+      tags: ['Orders'],
+      operationId: 'confirmOrder',
+      summary: 'Verify the payment after coming back from Stripe',
+      description:
+        'Asks Stripe whether the session was paid. If so the order becomes `paid`, the units count as sold and the bag is emptied; if the session expired it becomes `cancelled` and the stock is released. Safe to call repeatedly: it takes effect once. No request body.',
+      'x-service': 'order-service',
+      security: SESSION_AUTH,
+      parameters: [pathId('id', 'Order id')],
+      responses: {
+        '200': okJson('The order in its current state.', ref('Order')),
+        ...errors(400, 401, 404, 502),
+      },
+    }),
+  },
+  '/orders/{id}/cancel': {
+    post: op({
+      tags: ['Orders'],
+      operationId: 'cancelOrder',
+      summary: 'Abandon an unpaid order',
+      description:
+        'Releases the reserved stock and closes the Stripe session. The bag is kept. If the payment actually went through (for example in another tab) the order is returned as `paid` instead. A paid order cannot be cancelled (409). No request body.',
+      'x-service': 'order-service',
+      security: SESSION_AUTH,
+      parameters: [pathId('id', 'Order id')],
+      responses: {
+        '200': okJson('The order in its current state.', ref('Order')),
+        ...errors(400, 401, 404, 409, 502),
+      },
+    }),
+  },
 }
 
 const errorBody = (extra: Json = {}) => ({
@@ -578,6 +689,10 @@ export function buildOpenApiSpec(): Json {
         description: 'Catalogue, search and admin management (product-service)',
       },
       { name: 'Cart', description: 'Per-user cart (cart-service)' },
+      {
+        name: 'Orders',
+        description: 'Checkout with Stripe (test mode) and order history (order-service)',
+      },
     ],
     paths,
     components: {
@@ -630,6 +745,11 @@ export function buildOpenApiSpec(): Json {
           'Feature not configured on this server.',
           'not_configured',
           'Google sign-in is not configured',
+        ),
+        PaymentsUnavailable: errorResponse(
+          'Payments are not configured on this server (no Stripe key).',
+          'payments_not_configured',
+          'Payments are not set up on this server yet',
         ),
         BadGateway: errorResponse(
           'A service this request depends on is unavailable.',
@@ -762,7 +882,77 @@ export function buildOpenApiSpec(): Json {
             },
           },
         },
+        OrderLine: {
+          type: 'object',
+          required: ['productId', 'name', 'unitCents', 'quantity'],
+          description:
+            'A snapshot taken at checkout: it does not change if the product does.',
+          properties: {
+            productId: ref('ObjectId'),
+            name: { type: 'string' },
+            image: { type: 'string' },
+            color: { type: 'string' },
+            size: { type: 'string' },
+            unitCents: { type: 'integer', description: 'Unit price in euro cents.' },
+            quantity: { type: 'integer', minimum: 1 },
+          },
+        },
+        Order: {
+          type: 'object',
+          required: [
+            '_id',
+            'number',
+            'userId',
+            'status',
+            'lines',
+            'subtotalCents',
+            'vatCents',
+            'totalCents',
+            'currency',
+            'shipping',
+            'createdAt',
+          ],
+          properties: {
+            _id: ref('ObjectId'),
+            number: {
+              type: 'string',
+              example: 'AM-7K2QX9TB',
+              description: 'Shown to the customer.',
+            },
+            userId: { type: 'string' },
+            status: {
+              type: 'string',
+              enum: ['pending', 'paid', 'cancelled'],
+              description:
+                '`pending` while the payment is open (stock reserved); `paid` once Stripe confirms; `cancelled` if abandoned or expired (stock released).',
+            },
+            lines: { type: 'array', items: ref('OrderLine') },
+            subtotalCents: { type: 'integer' },
+            vatCents: { type: 'integer' },
+            totalCents: {
+              type: 'integer',
+              description: 'subtotal + VAT. This is what Stripe charges.',
+            },
+            currency: { type: 'string', enum: ['eur'] },
+            shipping: ref('Shipping'),
+            createdAt: { type: 'string', format: 'date-time' },
+            paidAt: { type: 'string', format: 'date-time' },
+            cancelledAt: { type: 'string', format: 'date-time' },
+          },
+        },
+        OrderPage: {
+          type: 'object',
+          required: ['items', 'total', 'page', 'limit'],
+          properties: {
+            items: { type: 'array', items: ref('Order') },
+            total: { type: 'integer' },
+            page: { type: 'integer' },
+            limit: { type: 'integer' },
+          },
+        },
         // generated from the validation schemas the services use
+        Shipping: fromZod(shippingSchema),
+        CheckoutRequest: fromZod(checkoutSchema),
         RegisterRequest: fromZod(registerSchema),
         LoginRequest: fromZod(loginSchema),
         UpdateProfileRequest: fromZod(updateProfileSchema),

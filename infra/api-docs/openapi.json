@@ -27,6 +27,10 @@
     {
       "name": "Cart",
       "description": "Per-user cart (cart-service)"
+    },
+    {
+      "name": "Orders",
+      "description": "Checkout with Stripe (test mode) and order history (order-service)"
     }
   ],
   "paths": {
@@ -1204,6 +1208,300 @@
           }
         }
       }
+    },
+    "/orders": {
+      "post": {
+        "tags": ["Orders"],
+        "operationId": "checkout",
+        "summary": "Place an order and start the Stripe payment",
+        "description": "Turns your cart into a pending order: prices and stock come from the services (never from the request), the stock is reserved, and a Stripe Checkout Session is opened. Send the browser to `checkoutUrl`. The bag is emptied only once the payment is confirmed. Answers `503 payments_not_configured` while no Stripe key is set, and `409 out_of_stock` if something is no longer available.",
+        "x-service": "order-service",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckoutRequest"
+              },
+              "example": {
+                "shipping": {
+                  "fullName": "Ada Lovelace",
+                  "line1": "1 Analytical Way",
+                  "city": "Helsinki",
+                  "postalCode": "00100",
+                  "country": "FI"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The pending order and where to pay.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["order", "checkoutUrl"],
+                  "properties": {
+                    "order": {
+                      "$ref": "#/components/schemas/Order"
+                    },
+                    "checkoutUrl": {
+                      "type": "string",
+                      "format": "uri"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "502": {
+            "$ref": "#/components/responses/BadGateway"
+          },
+          "503": {
+            "$ref": "#/components/responses/PaymentsUnavailable"
+          }
+        }
+      },
+      "get": {
+        "tags": ["Orders"],
+        "operationId": "listOrders",
+        "summary": "Your orders, newest first",
+        "description": "Admins can pass `all=true` to list every customer's orders. Unpaid orders older than the payment session are settled (paid or cancelled) before listing.",
+        "x-service": "order-service",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "all",
+            "in": "query",
+            "description": "Admin only: every customer's orders.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of orders.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/orders/{id}": {
+      "get": {
+        "tags": ["Orders"],
+        "operationId": "getOrder",
+        "summary": "One order",
+        "description": "Owner or admin. Someone else's order looks like a missing one (404).",
+        "x-service": "order-service",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Order id",
+            "schema": {
+              "$ref": "#/components/schemas/ObjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/orders/{id}/confirm": {
+      "post": {
+        "tags": ["Orders"],
+        "operationId": "confirmOrder",
+        "summary": "Verify the payment after coming back from Stripe",
+        "description": "Asks Stripe whether the session was paid. If so the order becomes `paid`, the units count as sold and the bag is emptied; if the session expired it becomes `cancelled` and the stock is released. Safe to call repeatedly: it takes effect once. No request body.",
+        "x-service": "order-service",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Order id",
+            "schema": {
+              "$ref": "#/components/schemas/ObjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The order in its current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "502": {
+            "$ref": "#/components/responses/BadGateway"
+          }
+        }
+      }
+    },
+    "/orders/{id}/cancel": {
+      "post": {
+        "tags": ["Orders"],
+        "operationId": "cancelOrder",
+        "summary": "Abandon an unpaid order",
+        "description": "Releases the reserved stock and closes the Stripe session. The bag is kept. If the payment actually went through (for example in another tab) the order is returned as `paid` instead. A paid order cannot be cancelled (409). No request body.",
+        "x-service": "order-service",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Order id",
+            "schema": {
+              "$ref": "#/components/schemas/ObjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The order in its current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "502": {
+            "$ref": "#/components/responses/BadGateway"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1329,6 +1627,22 @@
               "error": {
                 "code": "not_configured",
                 "message": "Google sign-in is not configured"
+              }
+            }
+          }
+        }
+      },
+      "PaymentsUnavailable": {
+        "description": "Payments are not configured on this server (no Stripe key).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": {
+                "code": "payments_not_configured",
+                "message": "Payments are not set up on this server yet"
               }
             }
           }
@@ -1640,6 +1954,202 @@
             "description": "Sum of price × quantity, before VAT."
           }
         }
+      },
+      "OrderLine": {
+        "type": "object",
+        "required": ["productId", "name", "unitCents", "quantity"],
+        "description": "A snapshot taken at checkout: it does not change if the product does.",
+        "properties": {
+          "productId": {
+            "$ref": "#/components/schemas/ObjectId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "image": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "size": {
+            "type": "string"
+          },
+          "unitCents": {
+            "type": "integer",
+            "description": "Unit price in euro cents."
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "Order": {
+        "type": "object",
+        "required": [
+          "_id",
+          "number",
+          "userId",
+          "status",
+          "lines",
+          "subtotalCents",
+          "vatCents",
+          "totalCents",
+          "currency",
+          "shipping",
+          "createdAt"
+        ],
+        "properties": {
+          "_id": {
+            "$ref": "#/components/schemas/ObjectId"
+          },
+          "number": {
+            "type": "string",
+            "example": "AM-7K2QX9TB",
+            "description": "Shown to the customer."
+          },
+          "userId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "paid", "cancelled"],
+            "description": "`pending` while the payment is open (stock reserved); `paid` once Stripe confirms; `cancelled` if abandoned or expired (stock released)."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderLine"
+            }
+          },
+          "subtotalCents": {
+            "type": "integer"
+          },
+          "vatCents": {
+            "type": "integer"
+          },
+          "totalCents": {
+            "type": "integer",
+            "description": "subtotal + VAT. This is what Stripe charges."
+          },
+          "currency": {
+            "type": "string",
+            "enum": ["eur"]
+          },
+          "shipping": {
+            "$ref": "#/components/schemas/Shipping"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "paidAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cancelledAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "OrderPage": {
+        "type": "object",
+        "required": ["items", "total", "page", "limit"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Order"
+            }
+          },
+          "total": {
+            "type": "integer"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": "integer"
+          }
+        }
+      },
+      "Shipping": {
+        "type": "object",
+        "properties": {
+          "fullName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 100
+          },
+          "line1": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 200
+          },
+          "line2": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "city": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 100
+          },
+          "postalCode": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 20
+          },
+          "country": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 2
+          }
+        },
+        "required": ["fullName", "line1", "city", "postalCode", "country"]
+      },
+      "CheckoutRequest": {
+        "type": "object",
+        "properties": {
+          "shipping": {
+            "type": "object",
+            "properties": {
+              "fullName": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 100
+              },
+              "line1": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 200
+              },
+              "line2": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "city": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 100
+              },
+              "postalCode": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 20
+              },
+              "country": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 2
+              }
+            },
+            "required": ["fullName", "line1", "city", "postalCode", "country"]
+          }
+        },
+        "required": ["shipping"]
       },
       "RegisterRequest": {
         "type": "object",
