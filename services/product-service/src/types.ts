@@ -60,3 +60,35 @@ export interface ProductPage {
   page: number
   limit: number
 }
+
+export interface Review {
+  _id: string
+  productId: string
+  userId: string
+  authorName: string
+  /** Whole stars, 1-5. */
+  rating: number
+  comment: string
+  date: string
+}
+
+export interface ReviewInput {
+  rating: number
+  comment: string
+  authorName: string
+}
+
+export interface ReviewStats {
+  count: number
+  /** null when there are no reviews. */
+  average: number | null
+  /** Reviews per star: index 0 = 1 star ... index 4 = 5 stars. */
+  distribution: number[]
+}
+
+export interface ReviewPage extends ReviewStats {
+  items: Review[]
+  total: number
+  page: number
+  limit: number
+}

@@ -26,10 +26,21 @@ const tee = product(1, {
   ],
 })
 
+const noReviews = {
+  items: [],
+  total: 0,
+  page: 1,
+  limit: 5,
+  count: 0,
+  average: null,
+  distribution: [0, 0, 0, 0, 0],
+}
+
 const open = (p = tee, extra: Record<string, () => Response> = {}) => {
   const mocks = mockFetch({
     'GET /api/v1/auth/me': unauthenticated,
     [`GET /api/v1/products/${p._id}`]: () => json(p),
+    [`GET /api/v1/products/${p._id}/reviews`]: () => json(noReviews),
     // hydrates the guest bag
     'GET /api/v1/products': () => json({ items: [p], total: 1, page: 1, limit: 100 }),
     ...extra,

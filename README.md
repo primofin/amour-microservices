@@ -22,6 +22,8 @@ docs/                      architecture.md (diagrams), api.md, migration.md (leg
 - Bag: guest cart in `localStorage` that merges into the server cart on login; quantity controls and order summary with VAT (`VITE_VAT_RATE`)
 - Checkout (Stripe **test mode**, for demos): address form, then Stripe's hosted payment page, a confirmation page with the order number, "My orders" in the account area. See [Payments](#payments-stripe-test-mode)
 
+**Reviews**: logged-in shoppers rate (1-5 stars) and comment on a product page, one review per product (sending another replaces it). The product's `rating` becomes the average of its reviews; authors and admins can delete reviews.
+
 **Orders**: the bag becomes a pending order with prices and stock re-read from the services (never trusted from the browser); stock is reserved while the payment is open, counted as sold once Stripe confirms, and released if the shopper cancels or abandons the checkout. Admins see every order under Account → All orders.
 
 **Accounts**: register / login (httpOnly JWT cookie), Google OAuth, forgot / reset password by email, profile editing, rate-limited credential endpoints.

@@ -13,6 +13,7 @@ import {
   productPatchSchema,
   registerSchema,
   resetPasswordSchema,
+  reviewInputSchema,
   setCartItemSchema,
   shippingSchema,
   updateProfileSchema,
@@ -436,6 +437,61 @@ const paths: Record<string, Record<string, Operation>> = {
     }),
   },
 
+  '/products/{id}/reviews': {
+    get: op({
+      tags: ['Products'],
+      operationId: 'listReviews',
+      summary: 'Reviews of a product',
+      description:
+        'Newest first, with the average and the number of reviews per star (`distribution[0]` = 1 star).',
+      'x-service': 'product-service',
+      parameters: [
+        pathId('id', 'Product id'),
+        {
+          name: 'page',
+          in: 'query',
+          schema: { type: 'integer', minimum: 1, default: 1 },
+        },
+        {
+          name: 'limit',
+          in: 'query',
+          schema: { type: 'integer', minimum: 1, maximum: 50, default: 10 },
+        },
+      ],
+      responses: {
+        '200': okJson('A page of reviews.', ref('ReviewPage')),
+        ...errors(400, 404),
+      },
+    }),
+    put: op({
+      tags: ['Products'],
+      operationId: 'saveReview',
+      summary: 'Write or replace your review',
+      description:
+        'One review per user and product: a second call replaces the first. The product `rating` becomes the average of its reviews.',
+      'x-service': 'product-service',
+      security: SESSION_AUTH,
+      parameters: [pathId('id', 'Product id')],
+      requestBody: body('ReviewInput', {
+        rating: 5,
+        comment: 'Lovely fabric, fits true to size.',
+        authorName: 'Anna',
+      }),
+      responses: { '200': okJson('Saved.', ref('Review')), ...errors(400, 401, 404) },
+    }),
+  },
+  '/products/{id}/reviews/{reviewId}': {
+    delete: op({
+      tags: ['Products'],
+      operationId: 'deleteReview',
+      summary: 'Delete a review (author or admin)',
+      'x-service': 'product-service',
+      security: SESSION_AUTH,
+      parameters: [pathId('id', 'Product id'), pathId('reviewId', 'Review id')],
+      responses: { '204': { description: 'Deleted.' }, ...errors(400, 401, 403, 404) },
+    }),
+  },
+
   // ------------------------------------------------------------------ cart
   '/cart': {
     get: op({
@@ -853,6 +909,55 @@ export function buildOpenApiSpec(): Json {
             total: { type: 'integer' },
             page: { type: 'integer' },
             limit: { type: 'integer' },
+          },
+        },
+        ReviewInput: fromZod(reviewInputSchema),
+        Review: {
+          type: 'object',
+          required: [
+            '_id',
+            'productId',
+            'userId',
+            'authorName',
+            'rating',
+            'comment',
+            'date',
+          ],
+          properties: {
+            _id: ref('ObjectId'),
+            productId: ref('ObjectId'),
+            userId: ref('ObjectId'),
+            authorName: { type: 'string' },
+            rating: { type: 'integer', minimum: 1, maximum: 5 },
+            comment: { type: 'string' },
+            date: { type: 'string', format: 'date-time' },
+          },
+        },
+        ReviewPage: {
+          type: 'object',
+          required: [
+            'items',
+            'total',
+            'page',
+            'limit',
+            'count',
+            'average',
+            'distribution',
+          ],
+          properties: {
+            items: { type: 'array', items: ref('Review') },
+            total: { type: 'integer' },
+            page: { type: 'integer' },
+            limit: { type: 'integer' },
+            count: { type: 'integer', description: 'Number of reviews of the product.' },
+            average: { type: ['number', 'null'], description: 'null without reviews.' },
+            distribution: {
+              type: 'array',
+              items: { type: 'integer' },
+              minItems: 5,
+              maxItems: 5,
+              description: 'Reviews per star, index 0 = 1 star.',
+            },
           },
         },
         CartLine: {

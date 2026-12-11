@@ -149,6 +149,19 @@ export const productQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
 })
 
+// --- product reviews (product-service) ---
+export const reviewInputSchema = z.object({
+  rating: z.number().int().min(1).max(5),
+  comment: z.string().trim().min(1).max(1000),
+  /** Name shown next to the review. */
+  authorName: z.string().trim().min(1).max(40),
+})
+
+export const reviewQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(10),
+})
+
 // --- cart-service ---
 export const quantitySchema = z.number().int().min(0).max(99)
 /** Which variant of a product a cart line is for. Both are omitted for products without a stock table. */

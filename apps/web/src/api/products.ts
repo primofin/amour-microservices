@@ -5,6 +5,8 @@ import type {
   ProductPage,
   ProductPatch,
   ProductSort,
+  ReviewInput,
+  ReviewPage,
 } from './types'
 
 export interface ProductQuery {
@@ -36,4 +38,10 @@ export const productsApi = {
   update: (id: string, patch: ProductPatch) =>
     http<Product>(`/products/${id}`, { method: 'PATCH', body: patch }),
   remove: (id: string) => http<void>(`/products/${id}`, { method: 'DELETE' }),
+  reviews: (id: string, page = 1, limit = 5) =>
+    http<ReviewPage>(`/products/${id}/reviews?page=${page}&limit=${limit}`),
+  saveReview: (id: string, input: ReviewInput) =>
+    http<unknown>(`/products/${id}/reviews`, { method: 'PUT', body: input }),
+  deleteReview: (id: string, reviewId: string) =>
+    http<void>(`/products/${id}/reviews/${reviewId}`, { method: 'DELETE' }),
 }

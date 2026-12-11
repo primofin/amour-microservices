@@ -4,7 +4,10 @@ import { productRoutes } from '../src/routes.js'
 
 describe('OpenAPI document matches the real routes', () => {
   it('documents exactly the endpoints this service serves under /products', () => {
-    const real = routerOperations(productRoutes({} as never, 's'.repeat(40)), '/products')
+    const real = routerOperations(
+      productRoutes({} as never, 's'.repeat(40), {} as never),
+      '/products',
+    )
     expect(real.length).toBeGreaterThan(0)
     expect(specOperations(undefined, '/products')).toEqual(real)
   })

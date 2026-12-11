@@ -11,6 +11,8 @@ import {
 import { createApp } from '../src/app.js'
 import { ProductModel } from '../src/model.js'
 import { MongoProductRepository } from '../src/mongoRepository.js'
+import { ReviewModel } from '../src/reviewModel.js'
+import { MongoReviewRepository } from '../src/reviewMongoRepository.js'
 
 const secret = 's'.repeat(40)
 const internalApiKey = 'k'.repeat(32)
@@ -35,8 +37,10 @@ beforeAll(async () => {
   mongod = await MongoMemoryServer.create()
   await mongoose.connect(mongod.getUri('product_test'))
   await ProductModel.createIndexes()
+  await ReviewModel.createIndexes()
   app = createApp({
     repo: new MongoProductRepository(),
+    reviewRepo: new MongoReviewRepository(),
     jwtSecret: secret,
     internalApiKey,
     logger: createLogger({ service: 'test', level: 'silent' }),
@@ -48,6 +52,7 @@ afterAll(async () => {
 })
 beforeEach(async () => {
   await ProductModel.deleteMany({})
+  await ReviewModel.deleteMany({})
 })
 
 const create = (body: object = valid) =>
@@ -447,5 +452,72 @@ describe('internal stock endpoints (order-service)', () => {
       .post('/api/v1/products/internal/stock/reserve')
       .send({})
       .expect(404)
+  })
+})
+
+describe('reviews', () => {
+  const u2Token = signAccessToken({ userId: 'u2', isAdmin: false }, secret, 300)
+  const review = { rating: 4, comment: 'Nice fabric', authorName: 'Anna' }
+  const save = (id: string, token: string, body: object = review) =>
+    request(app)
+      .put(`/api/v1/products/${id}/reviews`)
+      .set('Authorization', `Bearer ${token}`)
+      .send(body)
+
+  it('needs a login to write, and validates input', async () => {
+    const { _id } = (await create().expect(201)).body
+    await request(app).put(`/api/v1/products/${_id}/reviews`).send(review).expect(401)
+    await save(_id, userToken, { ...review, rating: 6 }).expect(400)
+    await save(_id, userToken, { ...review, rating: 3.5 }).expect(400)
+    await save(_id, userToken, { ...review, comment: '  ' }).expect(400)
+    await save('0'.repeat(24), userToken).expect(404)
+  })
+
+  it('keeps one review per user and updates the product rating to the average', async () => {
+    const { _id } = (await create({ ...valid, rating: 2 }).expect(201)).body
+    await save(_id, userToken, { ...review, rating: 5 }).expect(200)
+    await save(_id, u2Token, { ...review, rating: 4, authorName: 'Bo' }).expect(200)
+    // u1 changes their mind: replaces, does not add
+    await save(_id, userToken, { ...review, rating: 2 }).expect(200)
+
+    const list = (await request(app).get(`/api/v1/products/${_id}/reviews`).expect(200))
+      .body
+    expect(list).toMatchObject({
+      total: 2,
+      count: 2,
+      average: 3,
+      distribution: [0, 1, 0, 1, 0],
+    })
+    expect(list.items[0]).toMatchObject({ userId: 'u1', rating: 2 }) // newest first
+    const product = (await request(app).get(`/api/v1/products/${_id}`).expect(200)).body
+    expect(product.rating).toBe(3)
+  })
+
+  it('lets the author or an admin delete, nobody else', async () => {
+    const { _id } = (await create().expect(201)).body
+    const mine = (await save(_id, userToken).expect(200)).body._id
+    const url = `/api/v1/products/${_id}/reviews/${mine}`
+    await request(app).delete(url).expect(401)
+    await request(app).delete(url).set('Authorization', `Bearer ${u2Token}`).expect(403)
+    await request(app)
+      .delete(url)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(204)
+    await request(app)
+      .delete(url)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(404)
+    const list = (await request(app).get(`/api/v1/products/${_id}/reviews`)).body
+    expect(list).toMatchObject({ total: 0, average: null })
+  })
+
+  it('removes the reviews with the product', async () => {
+    const { _id } = (await create().expect(201)).body
+    await save(_id, userToken).expect(200)
+    await request(app)
+      .delete(`/api/v1/products/${_id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(204)
+    expect(await ReviewModel.countDocuments({})).toBe(0)
   })
 })

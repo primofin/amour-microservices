@@ -8,9 +8,14 @@ Layering: routes → service → repository (`MongoProductRepository`; `InMemory
 |---|---|
 | `GET /api/v1/products?category=&q=&variant=&ids=&page=&limit=` → `{ items, total, page, limit }` | public |
 | `GET /api/v1/products/:id` | public |
+| `GET /api/v1/products/:id/reviews?page=&limit=` → `{ items, total, page, limit, count, average, distribution }` | public |
+| `PUT /api/v1/products/:id/reviews` `{rating 1-5, comment, authorName}` (creates or replaces your review) | any logged-in user |
+| `DELETE /api/v1/products/:id/reviews/:reviewId` | the author or an admin |
 | `POST /api/v1/products`, `PATCH /:id`, `DELETE /:id` | admin JWT (`isAdmin` claim, verified locally) |
 | `POST /internal/stock/reserve\|release\|sold` `{items:[{productId,color?,size?,quantity}]}` | internal API key (`x-internal-api-key`), not routed by the gateway; used by order-service. `reserve` is atomic per line and all-or-nothing (`409 out_of_stock`) |
 | `GET /healthz`, `GET /readyz` | public |
+
+Reviews live in the `reviews` collection of `product_db`, one per user and product. Every change recomputes `product.rating` as the average (one decimal); when the last review is deleted the rating is left as it was. Deleting a product deletes its reviews. The author is always the JWT user; `authorName` is only the display name typed in the form.
 
 `q` uses a MongoDB text index on `name` + `description` (whole-word, stemmed matching).
 

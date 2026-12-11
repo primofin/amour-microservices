@@ -5,7 +5,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { productsApi, type ProductQuery } from '../api/products'
-import type { ProductInput, ProductPatch } from '../api/types'
+import type { ProductInput, ProductPatch, ReviewInput } from '../api/types'
 
 export const useProducts = (query: ProductQuery) =>
   useQuery({
@@ -46,5 +46,29 @@ export function useDeleteProduct() {
       qc.invalidateQueries({ queryKey: ['products'] })
       qc.invalidateQueries({ queryKey: ['cart'] }) // server prunes the deleted product from carts
     },
+  })
+}
+
+export const useReviews = (productId: string, page: number) =>
+  useQuery({
+    queryKey: ['products', 'reviews', productId, page],
+    queryFn: () => productsApi.reviews(productId, page),
+    placeholderData: keepPreviousData,
+  })
+
+// a review changes the product's average rating too, so refresh every product query
+export function useSaveReview(productId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (input: ReviewInput) => productsApi.saveReview(productId, input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['products'] }),
+  })
+}
+
+export function useDeleteReview(productId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (reviewId: string) => productsApi.deleteReview(productId, reviewId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['products'] }),
   })
 }

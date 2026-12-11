@@ -1,0 +1,171 @@
+@use '../../styles/abstracts/variables' as *;
+@use '../../styles/abstracts/mixins' as *;
+
+.reviews {
+  padding-top: 64px;
+  padding-bottom: 24px;
+
+  &__title {
+    @include display(36px);
+    margin: 0 0 24px;
+  }
+
+  &__layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: 48px;
+    align-items: start;
+
+    @include responsive(small-device) {
+      grid-template-columns: 1fr;
+      gap: 32px;
+    }
+  }
+
+  &__average strong {
+    font-size: 48px;
+    line-height: 1;
+  }
+
+  &__stars {
+    display: inline-flex;
+    gap: 2px;
+    color: $border;
+
+    .is-on {
+      color: $ink;
+    }
+  }
+
+  &__count {
+    color: $muted;
+  }
+
+  &__bars {
+    list-style: none;
+    margin: 16px 0 0;
+    padding: 0;
+
+    li {
+      display: grid;
+      grid-template-columns: 28px 1fr 28px;
+      gap: 8px;
+      align-items: center;
+      font-size: 13px;
+    }
+  }
+
+  &__bar {
+    height: 6px;
+    background: $border;
+
+    span {
+      display: block;
+      height: 100%;
+      background: $ink;
+    }
+  }
+
+  &__login {
+    margin: 0 0 24px;
+  }
+
+  &__form {
+    margin-bottom: 32px;
+    padding: 20px;
+    border: 1px solid $border;
+
+    h3 {
+      margin: 0 0 4px;
+    }
+  }
+
+  &__hint {
+    margin: 0 0 12px;
+    color: $muted;
+    font-size: 13px;
+  }
+
+  &__picker {
+    display: flex;
+    gap: 4px;
+    margin: 0 0 8px;
+    padding: 0;
+    border: 0;
+
+    legend {
+      padding: 0;
+      margin-bottom: 6px;
+      font-weight: 500;
+    }
+
+    label {
+      position: relative;
+      font-size: 24px;
+      color: $border;
+      cursor: pointer;
+
+      &.is-on {
+        color: $ink;
+      }
+
+      input {
+        position: absolute;
+        opacity: 0;
+        inset: 0;
+        cursor: pointer;
+      }
+
+      &:focus-within {
+        outline: 2px solid $ink;
+        outline-offset: 2px;
+      }
+    }
+  }
+
+  &__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  &__item {
+    padding: 16px 0;
+    border-top: 1px solid $border;
+  }
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+
+    time {
+      color: $muted;
+      font-size: 13px;
+    }
+  }
+
+  &__comment {
+    margin: 8px 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  &__delete {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: $danger;
+    font-size: 13px;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  &__pager {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    margin-top: 16px;
+  }
+}

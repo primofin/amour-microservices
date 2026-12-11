@@ -128,3 +128,30 @@ export interface OrderPage {
   page: number
   limit: number
 }
+
+export interface Review {
+  _id: string
+  productId: string
+  userId: string
+  authorName: string
+  rating: number
+  comment: string
+  date: string
+}
+
+export interface ReviewInput {
+  rating: number
+  comment: string
+  authorName: string
+}
+
+export interface ReviewPage {
+  items: Review[]
+  total: number
+  page: number
+  limit: number
+  count: number
+  average: number | null
+  /** Reviews per star, index 0 = 1 star. */
+  distribution: number[]
+}

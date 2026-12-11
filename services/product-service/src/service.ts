@@ -1,5 +1,6 @@
 import { AppError, badRequest, notFound, variantIssue } from '@amour/common'
 import type { ProductRepository } from './repository.js'
+import type { ReviewRepository } from './reviewRepository.js'
 import type {
   Product,
   ProductFilter,
@@ -10,7 +11,10 @@ import type {
 } from './types.js'
 
 export class ProductService {
-  constructor(private readonly repo: ProductRepository) {}
+  constructor(
+    private readonly repo: ProductRepository,
+    private readonly reviews?: ReviewRepository,
+  ) {}
 
   async list(filter: ProductFilter): Promise<ProductPage> {
     const { items, total } = await this.repo.list(filter)
@@ -87,5 +91,6 @@ export class ProductService {
   async remove(id: string): Promise<void> {
     const product = await this.repo.delete(id)
     if (!product) throw notFound('Product not found')
+    await this.reviews?.deleteByProduct(id)
   }
 }

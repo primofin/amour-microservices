@@ -4,15 +4,19 @@ import { createApp } from './app.js'
 import { loadConfig } from './config.js'
 import { ProductModel } from './model.js'
 import { MongoProductRepository } from './mongoRepository.js'
+import { ReviewModel } from './reviewModel.js'
+import { MongoReviewRepository } from './reviewMongoRepository.js'
 
 const config = loadConfig()
 const logger = createLogger({ service: config.SERVICE_NAME, level: config.LOG_LEVEL })
 
 await mongoose.connect(config.MONGODB_URI)
 await ProductModel.createIndexes()
+await ReviewModel.createIndexes()
 
 const app = createApp({
   repo: new MongoProductRepository(),
+  reviewRepo: new MongoReviewRepository(),
   jwtSecret: config.JWT_SECRET,
   internalApiKey: config.INTERNAL_API_KEY,
   logger,

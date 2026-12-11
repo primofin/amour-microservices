@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faFire, faStar } from '@fortawesome/free-solid-svg-icons'
 import Page from '../../components/Page'
+import Reviews from '../../components/Reviews'
 import { useMe } from '../../hooks/useAuth'
 import { errorMessage } from '../../components/FormError'
 import { useCartView } from '../../hooks/useCart'
@@ -162,7 +163,8 @@ function ProductDetail({ product }: { product: ProductModel }) {
             <p className="pdp__rating">
               <FontAwesomeIcon icon={faStar} aria-hidden="true" />{' '}
               <strong>{product.rating.toFixed(1)}</strong>
-              <span className="visually-hidden"> out of 5</span>
+              <span className="visually-hidden"> out of 5</span>{' '}
+              <a href="#reviews">Reviews</a>
             </p>
           )}
 
@@ -318,6 +320,7 @@ function ProductDetail({ product }: { product: ProductModel }) {
           )}
         </div>
       </main>
+      <Reviews productId={product._id} />
     </Page>
   )
 }
