@@ -93,6 +93,19 @@
     }
   }
 
+  &__title {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+
+    .wish {
+      flex: none;
+      margin-top: 12px;
+      border: 1px solid $border;
+    }
+  }
+
   &__name {
     @include display(46px);
     margin-top: 12px;

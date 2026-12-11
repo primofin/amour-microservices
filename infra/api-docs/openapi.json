@@ -25,6 +25,10 @@
       "description": "Catalogue, search and admin management (product-service)"
     },
     {
+      "name": "Wishlist",
+      "description": "Saved products per user (product-service)"
+    },
+    {
       "name": "Cart",
       "description": "Per-user cart (cart-service)"
     },
@@ -1056,6 +1060,129 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/wishlist": {
+      "get": {
+        "tags": ["Wishlist"],
+        "operationId": "getWishlist",
+        "summary": "Your saved products",
+        "description": "Full product records, most recently saved first. Products deleted since they were saved drop out. The user always comes from the JWT.",
+        "x-service": "product-service",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The saved products.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["items", "total"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Product"
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/wishlist/{productId}": {
+      "put": {
+        "tags": ["Wishlist"],
+        "operationId": "saveToWishlist",
+        "summary": "Save a product",
+        "description": "Saving a product twice is fine. At most 100 products per user.",
+        "x-service": "product-service",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "description": "Product id",
+            "schema": {
+              "$ref": "#/components/schemas/ObjectId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Saved."
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Wishlist"],
+        "operationId": "removeFromWishlist",
+        "summary": "Remove a product from your wishlist",
+        "description": "Removing a product that is not saved is fine.",
+        "x-service": "product-service",
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "description": "Product id",
+            "schema": {
+              "$ref": "#/components/schemas/ObjectId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed."
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
           }
         }
       }

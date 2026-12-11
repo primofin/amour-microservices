@@ -1,0 +1,42 @@
+@use '../../styles/abstracts/variables' as *;
+
+.wish {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: rgb(255 255 255 / 85%);
+  color: $ink;
+  cursor: pointer;
+
+  svg {
+    fill: none;
+    stroke: currentcolor;
+    stroke-width: 1.8;
+    stroke-linejoin: round;
+  }
+
+  &.is-saved svg {
+    fill: currentcolor;
+  }
+
+  &:hover {
+    background: #fff;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $ink;
+    outline-offset: 2px;
+  }
+
+  // on a product card: top right of the photo, above the stretched link
+  &--card {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 3;
+  }
+}

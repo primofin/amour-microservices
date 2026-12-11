@@ -14,6 +14,7 @@ import {
 } from '@amour/common'
 import type { ProductService } from './service.js'
 import type { ReviewService } from './reviewService.js'
+import type { WishlistService } from './wishlistService.js'
 import type { ProductInput, ProductPatch } from './types.js'
 
 const idParams = z.object({ id: objectId })
@@ -95,5 +96,31 @@ export function internalStockRoutes(
     await service.markSold(stockRequestSchema.parse(req.body).items)
     res.status(204).end()
   })
+  return router
+}
+
+const wishlistParams = z.object({ productId: objectId })
+
+/** The wishlist belongs to the JWT user: there is no user id in any path. */
+export function wishlistRoutes(service: WishlistService, jwtSecret: string): Router {
+  const router = Router()
+  router.use(authenticate(jwtSecret))
+
+  router.get('/', async (req, res) => {
+    res.json(await service.list(req.auth!.userId))
+  })
+
+  router.put('/:productId', async (req, res) => {
+    const { productId } = wishlistParams.parse(req.params)
+    await service.add(req.auth!.userId, productId)
+    res.status(204).end()
+  })
+
+  router.delete('/:productId', async (req, res) => {
+    const { productId } = wishlistParams.parse(req.params)
+    await service.remove(req.auth!.userId, productId)
+    res.status(204).end()
+  })
+
   return router
 }

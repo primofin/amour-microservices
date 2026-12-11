@@ -24,6 +24,8 @@ docs/                      architecture.md (diagrams), api.md, migration.md (leg
 
 **Reviews**: logged-in shoppers rate (1-5 stars) and comment on a product page, one review per product (sending another replaces it). The product's `rating` becomes the average of its reviews; authors and admins can delete reviews.
 
+**Wishlist**: a heart on every product card and product page saves it for logged-in users (guests are sent to log in); the list is under Account → saved.
+
 **Orders**: the bag becomes a pending order with prices and stock re-read from the services (never trusted from the browser); stock is reserved while the payment is open, counted as sold once Stripe confirms, and released if the shopper cancels or abandons the checkout. Admins see every order under Account → All orders.
 
 **Accounts**: register / login (httpOnly JWT cookie), Google OAuth, forgot / reset password by email, profile editing, rate-limited credential endpoints.

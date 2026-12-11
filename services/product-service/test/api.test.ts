@@ -11,6 +11,8 @@ import {
 import { createApp } from '../src/app.js'
 import { ProductModel } from '../src/model.js'
 import { MongoProductRepository } from '../src/mongoRepository.js'
+import { WishlistModel } from '../src/wishlistModel.js'
+import { MongoWishlistRepository } from '../src/wishlistMongoRepository.js'
 import { ReviewModel } from '../src/reviewModel.js'
 import { MongoReviewRepository } from '../src/reviewMongoRepository.js'
 
@@ -38,9 +40,11 @@ beforeAll(async () => {
   await mongoose.connect(mongod.getUri('product_test'))
   await ProductModel.createIndexes()
   await ReviewModel.createIndexes()
+  await WishlistModel.createIndexes()
   app = createApp({
     repo: new MongoProductRepository(),
     reviewRepo: new MongoReviewRepository(),
+    wishlistRepo: new MongoWishlistRepository(),
     jwtSecret: secret,
     internalApiKey,
     logger: createLogger({ service: 'test', level: 'silent' }),
@@ -53,6 +57,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await ProductModel.deleteMany({})
   await ReviewModel.deleteMany({})
+  await WishlistModel.deleteMany({})
 })
 
 const create = (body: object = valid) =>
@@ -519,5 +524,61 @@ describe('reviews', () => {
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(204)
     expect(await ReviewModel.countDocuments({})).toBe(0)
+  })
+})
+
+describe('wishlist', () => {
+  const u2Token = signAccessToken({ userId: 'u2', isAdmin: false }, secret, 300)
+  const put = (id: string, token = userToken) =>
+    request(app).put(`/api/v1/wishlist/${id}`).set('Authorization', `Bearer ${token}`)
+  const get = (token = userToken) =>
+    request(app).get('/api/v1/wishlist').set('Authorization', `Bearer ${token}`)
+
+  it('needs a login', async () => {
+    const { _id } = (await create().expect(201)).body
+    await request(app).get('/api/v1/wishlist').expect(401)
+    await request(app).put(`/api/v1/wishlist/${_id}`).expect(401)
+    await request(app).delete(`/api/v1/wishlist/${_id}`).expect(401)
+  })
+
+  it('saves, lists newest first, removes, and is private per user', async () => {
+    const a = (await create({ ...valid, name: 'Item A' }).expect(201)).body._id
+    const b = (await create({ ...valid, name: 'Item B' }).expect(201)).body._id
+    await put(a).expect(204)
+    await put(b).expect(204)
+    await put(a).expect(204) // idempotent: no duplicate, keeps its place
+    const list = (await get().expect(200)).body
+    expect(list.total).toBe(2)
+    expect(list.items.map((p: { name: string }) => p.name)).toEqual(['Item B', 'Item A'])
+
+    expect((await get(u2Token).expect(200)).body).toEqual({ items: [], total: 0 })
+
+    await request(app)
+      .delete(`/api/v1/wishlist/${a}`)
+      .set('Authorization', `Bearer ${userToken}`)
+      .expect(204)
+    await request(app)
+      .delete(`/api/v1/wishlist/${a}`) // removing again is fine
+      .set('Authorization', `Bearer ${userToken}`)
+      .expect(204)
+    expect(
+      (await get().expect(200)).body.items.map((p: { _id: string }) => p._id),
+    ).toEqual([b])
+  })
+
+  it('rejects unknown and malformed product ids', async () => {
+    await put('0'.repeat(24)).expect(404)
+    await put('nope').expect(400)
+  })
+
+  it('drops a product from every wishlist when it is deleted', async () => {
+    const { _id } = (await create().expect(201)).body
+    await put(_id).expect(204)
+    await request(app)
+      .delete(`/api/v1/products/${_id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(204)
+    expect(await WishlistModel.countDocuments({})).toBe(0)
+    expect((await get().expect(200)).body.total).toBe(0)
   })
 })

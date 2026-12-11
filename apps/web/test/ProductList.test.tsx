@@ -91,6 +91,7 @@ describe('ProductList', () => {
     expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled()
     await userEvent.click(screen.getByRole('button', { name: 'Next' }))
     expect(await screen.findByText('Product 2')).toBeInTheDocument()
-    expect(calls.at(-1)?.url.searchParams.get('page')).toBe('2')
+    const lastList = calls.filter((c) => c.url.pathname === '/api/v1/products').at(-1)
+    expect(lastList?.url.searchParams.get('page')).toBe('2')
   })
 })

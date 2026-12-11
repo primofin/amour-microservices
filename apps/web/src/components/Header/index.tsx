@@ -4,12 +4,14 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
   faBagShopping,
   faBars,
+  faHeart,
   faMagnifyingGlass,
   faUser,
   faXmark,
 } from '@fortawesome/free-solid-svg-icons'
 import { useMe } from '../../hooks/useAuth'
 import { useCartCount } from '../../hooks/useCart'
+import { useWishlist } from '../../hooks/useWishlist'
 import { ANNOUNCEMENT } from '../../lib/config'
 import { useUiStore } from '../../state/uiStore'
 import './header.scss'
@@ -45,6 +47,7 @@ const Header = () => {
   const navigate = useNavigate()
   const { data: user } = useMe()
   const cartCount = useCartCount()
+  const savedCount = useWishlist().ids.size
   const { navOpen, toggleNav, closeNav } = useUiStore()
   const [searchTerm, setSearchTerm] = useState('')
 
@@ -111,6 +114,19 @@ const Header = () => {
               title={username}
             >
               <FontAwesomeIcon icon={faUser} aria-hidden="true" />
+            </Link>
+            <Link
+              to="/wishlist"
+              className="header__icon"
+              aria-label={`Saved items${savedCount > 0 ? `, ${savedCount}` : ''}`}
+              title="Saved items"
+            >
+              <FontAwesomeIcon icon={faHeart} aria-hidden="true" />
+              {savedCount > 0 && (
+                <span className="header__badge" data-testid="saved-count">
+                  {savedCount}
+                </span>
+              )}
             </Link>
             <Link to="/checkout/cart" className="header__icon" aria-label="Bag">
               <FontAwesomeIcon icon={faBagShopping} aria-hidden="true" />

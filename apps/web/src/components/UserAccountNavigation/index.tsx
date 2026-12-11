@@ -42,6 +42,11 @@ export default function UserAccountNavigation() {
           </NavLink>
         </li>
         <li className="account__navigation__item">
+          <NavLink to="/wishlist" className={active}>
+            saved
+          </NavLink>
+        </li>
+        <li className="account__navigation__item">
           <NavLink to="#" className="account__navigation__link">
             my returns
           </NavLink>

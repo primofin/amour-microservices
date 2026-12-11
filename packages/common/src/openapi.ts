@@ -492,6 +492,51 @@ const paths: Record<string, Record<string, Operation>> = {
     }),
   },
 
+  '/wishlist': {
+    get: op({
+      tags: ['Wishlist'],
+      operationId: 'getWishlist',
+      summary: 'Your saved products',
+      description:
+        'Full product records, most recently saved first. Products deleted since they were saved drop out. The user always comes from the JWT.',
+      'x-service': 'product-service',
+      security: SESSION_AUTH,
+      responses: {
+        '200': okJson('The saved products.', {
+          type: 'object',
+          required: ['items', 'total'],
+          properties: {
+            items: { type: 'array', items: ref('Product') },
+            total: { type: 'integer' },
+          },
+        }),
+        ...errors(401),
+      },
+    }),
+  },
+  '/wishlist/{productId}': {
+    put: op({
+      tags: ['Wishlist'],
+      operationId: 'saveToWishlist',
+      summary: 'Save a product',
+      description: 'Saving a product twice is fine. At most 100 products per user.',
+      'x-service': 'product-service',
+      security: SESSION_AUTH,
+      parameters: [pathId('productId', 'Product id')],
+      responses: { '204': { description: 'Saved.' }, ...errors(400, 401, 404) },
+    }),
+    delete: op({
+      tags: ['Wishlist'],
+      operationId: 'removeFromWishlist',
+      summary: 'Remove a product from your wishlist',
+      description: 'Removing a product that is not saved is fine.',
+      'x-service': 'product-service',
+      security: SESSION_AUTH,
+      parameters: [pathId('productId', 'Product id')],
+      responses: { '204': { description: 'Removed.' }, ...errors(400, 401) },
+    }),
+  },
+
   // ------------------------------------------------------------------ cart
   '/cart': {
     get: op({
@@ -744,6 +789,7 @@ export function buildOpenApiSpec(): Json {
         name: 'Products',
         description: 'Catalogue, search and admin management (product-service)',
       },
+      { name: 'Wishlist', description: 'Saved products per user (product-service)' },
       { name: 'Cart', description: 'Per-user cart (cart-service)' },
       {
         name: 'Orders',

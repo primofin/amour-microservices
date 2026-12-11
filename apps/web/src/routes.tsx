@@ -17,6 +17,7 @@ const UserProfile = lazy(() => import('./pages/UserProfile'))
 const Checkout = lazy(() => import('./pages/Checkout'))
 const CheckoutResult = lazy(() => import('./pages/CheckoutResult'))
 const Orders = lazy(() => import('./pages/Orders'))
+const Wishlist = lazy(() => import('./pages/Wishlist'))
 
 export default function AppRoutes() {
   return (
@@ -61,6 +62,14 @@ export default function AppRoutes() {
           element={
             <RequireAuth>
               <Orders />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/wishlist"
+          element={
+            <RequireAuth>
+              <Wishlist />
             </RequireAuth>
           }
         />

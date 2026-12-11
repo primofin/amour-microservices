@@ -4,6 +4,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faFire, faStar } from '@fortawesome/free-solid-svg-icons'
 import Page from '../../components/Page'
 import Reviews from '../../components/Reviews'
+import WishlistButton from '../../components/WishlistButton'
 import { useMe } from '../../hooks/useAuth'
 import { errorMessage } from '../../components/FormError'
 import { useCartView } from '../../hooks/useCart'
@@ -150,7 +151,10 @@ function ProductDetail({ product }: { product: ProductModel }) {
               <span className={`tag${tag.dark ? ' tag--dark' : ''}`}>{tag.label}</span>
             )
           )}
-          <h1 className="pdp__name">{product.name}</h1>
+          <div className="pdp__title">
+            <h1 className="pdp__name">{product.name}</h1>
+            <WishlistButton productId={product._id} productName={product.name} />
+          </div>
           <p className="pdp__sub">{productSubtitle(product)}</p>
 
           <p className="pdp__prices">

@@ -9,6 +9,7 @@ import {
   productTag,
 } from '../../lib/format'
 import { isSoldOut } from '../../lib/variants'
+import WishlistButton from '../WishlistButton'
 import './productCard.scss'
 
 const MAX_SWATCHES = 5
@@ -41,6 +42,11 @@ export default function ProductCard({ product }: { product: Product }) {
               loading="lazy"
             />
           )}
+          <WishlistButton
+            productId={product._id}
+            productName={product.name}
+            className="wish--card"
+          />
           {tag && (
             <span className={`tag product__tag${tag.dark ? ' tag--dark' : ''}`}>
               {tag.label}

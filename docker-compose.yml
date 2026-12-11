@@ -87,7 +87,7 @@ services:
       INTERNAL_API_KEY: ${INTERNAL_API_KEY:?}
     labels:
       - traefik.enable=true
-      - traefik.http.routers.products.rule=PathPrefix(`/api/v1/products`)
+      - traefik.http.routers.products.rule=PathPrefix(`/api/v1/products`) || PathPrefix(`/api/v1/wishlist`)
       - traefik.http.routers.products.entrypoints=web
       - traefik.http.services.products.loadbalancer.server.port=3000
       - traefik.http.services.products.loadbalancer.healthcheck.path=/readyz
