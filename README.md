@@ -2,6 +2,46 @@
 
 Containerised microservices monorepo (npm workspaces, Node 24 LTS, TypeScript strict, ESM): React storefront, user / product / cart / order / notification services, Traefik gateway, MongoDB (one database per service).
 
+![AMOUR demo: browse, product page, bag, login, wishlist, checkout, API docs](docs/media/demo.gif)
+
+*A walk through the app: home, category, product (colour, size, stock), guest bag, login with bag merge, wishlist, checkout, and the Swagger API docs.*
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Browser([Browser]) --> Traefik{{"Traefik gateway<br/>path routing · rate limit · health checks"}}
+  Traefik -->|"/"| Web["web (React SPA, nginx)"]
+  Traefik -->|"/api/docs"| Docs["api-docs (Swagger UI)"]
+  Traefik -->|"/api/v1/auth, users"| User[user-service]
+  Traefik -->|"/api/v1/products, wishlist"| Product[product-service]
+  Traefik -->|"/api/v1/cart"| Cart[cart-service]
+  Traefik -->|"/api/v1/orders"| Order[order-service]
+  Cart --> Product
+  Order --> Cart
+  Order -->|"stock reserve / release / sold"| Product
+  Order -->|"Checkout Session"| Stripe([Stripe test mode])
+  User --> Notify[notification-service] -->|SMTP| Mail([Mailpit / SendGrid])
+  User --- UDB[(user_db)]
+  Product --- PDB[(product_db)]
+  Cart --- CDB[(cart_db)]
+  Order --- ODB[(order_db)]
+```
+
+One origin for the browser (no CORS), one MongoDB database and one least-privilege Mongo user per service, JSON logs with a propagated `x-request-id`. Full diagrams (request flows for cart and checkout, trade-offs, security notes): [`docs/architecture.md`](docs/architecture.md).
+
+| Piece | Tech |
+|---|---|
+| Storefront | React 19, Vite, React Router, TanStack Query, Zustand (guest cart), SCSS |
+| Services | Node 24, TypeScript (strict, ESM), Express 5, Zod validation, pino logging |
+| Data | MongoDB 8, one database per service |
+| Gateway | Traefik v3 (Docker provider, per-route health checks, rate limiting) |
+| Payments / email | Stripe Checkout (test mode), SMTP (Mailpit in dev, SendGrid in prod) |
+| Quality | ESLint, Vitest, Playwright e2e, GitHub Actions CI, images pushed to GHCR |
+
+
+Repository layout:
+
 ```
 apps/web                   React client
 services/*                 user, product, cart, order, notification services (each has a README and .env.example)
@@ -46,6 +86,10 @@ docker compose run --rm seed           # admin + sample products
 ```
 
 App: http://localhost:8080 · **API docs (Swagger UI): http://localhost:8080/api/docs** · Mailpit (dev email): http://localhost:8025 · Traefik dashboard: http://localhost:8081
+
+## Deploying
+
+Single server with HTTPS (Traefik + Let's Encrypt, works without a domain via sslip.io): see [`docs/deployment.md`](docs/deployment.md) and `docker-compose.prod.yml`.
 
 ## Payments (Stripe test mode)
 
