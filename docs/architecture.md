@@ -132,7 +132,7 @@ open http://localhost:8080
 docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.logging.yml up -d   # + ELK, Kibana :5601
 ```
 
-Production: `docker compose -f docker-compose.yml pull && docker compose -f docker-compose.yml up -d` with real SMTP settings in `.env` (SendGrid: `SMTP_HOST=smtp.sendgrid.net`, `SMTP_PORT=587`, `SMTP_USER=apikey`, `SMTP_PASS=<key>`) and `PUBLIC_URL` set to the public origin. Terminate TLS in front of Traefik (or add a Traefik websecure entrypoint with Let's Encrypt) and set `COOKIE_SECURE=true`.
+Production: see `docs/deployment.md` (`docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d`) with real SMTP settings in `.env` (SendGrid: `SMTP_HOST=smtp.sendgrid.net`, `SMTP_PORT=587`, `SMTP_USER=apikey`, `SMTP_PASS=<key>`) and `PUBLIC_URL` set to the public origin. Terminate TLS in front of Traefik (or add a Traefik websecure entrypoint with Let's Encrypt) and set `COOKIE_SECURE=true`.
 
 ## Security notes
 
